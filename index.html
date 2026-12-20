@@ -436,6 +436,9 @@
         </div>
 
         <div class="flex items-center gap-3 text-xs font-semibold shrink-0">
+          <button type="button" id="vocab-autofill-missing-btn" onclick="autoFillMissingVocabMeanings()" class="px-3 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 font-bold transition cursor-pointer">
+            ✨ Tự điền nghĩa từ trống
+          </button>
           <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">Tổng: <strong id="vocab-stat-total">0</strong></span>
           <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Cần ôn: <strong id="vocab-stat-learning">0</strong></span>
           <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Đã thuộc: <strong id="vocab-stat-mastered">0</strong></span>
@@ -1941,6 +1944,41 @@
       btn.disabled = false;
       btn.textContent = '✨ Tự điền nghĩa';
       showToast(filled > 0 ? `Đã tự điền nghĩa cho ${filled} từ highlight!` : 'Các từ đã có nghĩa hoặc chưa tra được tự động');
+    }
+
+    async function autoFillMissingVocabMeanings() {
+      const btn = document.getElementById('vocab-autofill-missing-btn');
+      const missing = (state.vocabList || []).filter(v => !v.meaning || v.meaning.includes('Chưa nhập nghĩa'));
+      if (missing.length === 0) {
+        showToast('Tất cả từ vựng đều đã có nghĩa rồi!');
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = `⏳ Đang tra (0/${missing.length})...`;
+      }
+
+      let filled = 0;
+      for (let i = 0; i < missing.length; i++) {
+        const item = missing[i];
+        if (btn) btn.textContent = `⏳ Đang tra (${i + 1}/${missing.length})...`;
+        const info = await lookupWordInfo(item.word);
+        if (info?.meaning) {
+          item.meaning = info.meaning;
+          if (info.pos) item.pos = info.pos;
+          if (info.paraphrase && !item.paraphrase) item.paraphrase = info.paraphrase;
+          if (info.example && !item.example) item.example = info.example;
+          filled++;
+          renderVocab();
+        }
+      }
+
+      saveState(filled > 0 ? `Đã tự điền nghĩa cho ${filled} từ bị trống!` : 'Không tra được nghĩa tự động — thử kiểm tra kết nối mạng nhé.');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '✨ Tự điền nghĩa từ trống';
+      }
     }
 
     function exportVocabCSV() {
