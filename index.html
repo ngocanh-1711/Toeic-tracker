@@ -437,7 +437,7 @@
 
         <div class="flex items-center gap-3 text-xs font-semibold shrink-0">
           <button type="button" id="vocab-autofill-missing-btn" onclick="autoFillMissingVocabMeanings()" class="px-3 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 font-bold transition cursor-pointer">
-            ✨ Tự điền nghĩa từ trống
+            ✨ Tự điền 3 cột trống
           </button>
           <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">Tổng: <strong id="vocab-stat-total">0</strong></span>
           <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Cần ôn: <strong id="vocab-stat-learning">0</strong></span>
@@ -1561,7 +1561,10 @@
                 </button>
               </td>
               <td class="py-3 px-4 text-center">
-                <button type="button" onclick="deleteVocab('${v.id}')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
+                <div class="flex items-center justify-center gap-1">
+                  <button type="button" onclick="editVocabEntry('${v.id}')" class="px-2 py-1 rounded-lg text-teal-600 hover:bg-teal-50 text-xs font-semibold transition cursor-pointer">Sửa</button>
+                  <button type="button" onclick="deleteVocab('${v.id}')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
+                </div>
               </td>
             </tr>
           `).join('');
@@ -1657,6 +1660,23 @@
       state.vocabList = (state.vocabList || []).filter(v => v.id !== id);
       revealedVocabIds.delete(id);
       saveState('Đã xóa từ vựng');
+      renderVocab();
+    }
+
+    function editVocabEntry(id) {
+      const item = (state.vocabList || []).find(v => v.id === id);
+      if (!item) return;
+      const newMeaning = prompt(`Sửa nghĩa tiếng Việt cho "${item.word}":`, item.meaning === '(Chưa nhập nghĩa — bấm sửa/bổ sung)' ? '' : item.meaning);
+      if (newMeaning === null) return;
+      const newParaphrase = prompt(`Sửa đồng nghĩa / paraphrase cho "${item.word}":`, item.paraphrase || '');
+      if (newParaphrase === null) return;
+      const newExample = prompt(`Sửa ví dụ ngắn cho "${item.word}":`, item.example || '');
+      if (newExample === null) return;
+
+      item.meaning = newMeaning.trim() || item.meaning;
+      item.paraphrase = newParaphrase.trim();
+      item.example = newExample.trim();
+      saveState(`Đã cập nhật từ "${item.word}"!`);
       renderVocab();
     }
 
@@ -1948,9 +1968,12 @@
 
     async function autoFillMissingVocabMeanings() {
       const btn = document.getElementById('vocab-autofill-missing-btn');
-      const missing = (state.vocabList || []).filter(v => !v.meaning || v.meaning.includes('Chưa nhập nghĩa'));
+      const missing = (state.vocabList || []).filter(v =>
+        !v.meaning || v.meaning.includes('Chưa nhập nghĩa') ||
+        !v.paraphrase || !v.example
+      );
       if (missing.length === 0) {
-        showToast('Tất cả từ vựng đều đã có nghĩa rồi!');
+        showToast('Tất cả từ vựng đều đã đủ Nghĩa, Đồng nghĩa và Ví dụ!');
         return;
       }
 
@@ -1964,20 +1987,34 @@
         const item = missing[i];
         if (btn) btn.textContent = `⏳ Đang tra (${i + 1}/${missing.length})...`;
         const info = await lookupWordInfo(item.word);
-        if (info?.meaning) {
-          item.meaning = info.meaning;
-          if (info.pos) item.pos = info.pos;
-          if (info.paraphrase && !item.paraphrase) item.paraphrase = info.paraphrase;
-          if (info.example && !item.example) item.example = info.example;
-          filled++;
-          renderVocab();
+        if (info) {
+          let updated = false;
+          if (info.meaning && (!item.meaning || item.meaning.includes('Chưa nhập nghĩa'))) {
+            item.meaning = info.meaning;
+            updated = true;
+          }
+          if (info.pos && (!item.pos || item.pos === 'phrase')) {
+            item.pos = info.pos;
+          }
+          if (info.paraphrase && !item.paraphrase) {
+            item.paraphrase = info.paraphrase;
+            updated = true;
+          }
+          if (info.example && !item.example) {
+            item.example = info.example;
+            updated = true;
+          }
+          if (updated) {
+            filled++;
+            renderVocab();
+          }
         }
       }
 
-      saveState(filled > 0 ? `Đã tự điền nghĩa cho ${filled} từ bị trống!` : 'Không tra được nghĩa tự động — thử kiểm tra kết nối mạng nhé.');
+      saveState(filled > 0 ? `Đã tự điền thông tin cho ${filled} từ còn trống!` : 'Không tra được tự động — thử kiểm tra kết nối mạng nhé.');
       if (btn) {
         btn.disabled = false;
-        btn.textContent = '✨ Tự điền nghĩa từ trống';
+        btn.textContent = '✨ Tự điền 3 cột trống';
       }
     }
 
