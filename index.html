@@ -81,6 +81,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
+          <div id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300">
+            <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="cloud-sync-text">Đang kết nối...</span>
+          </div>
           <button type="button" onclick="openStudy4ImportModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
@@ -665,8 +669,107 @@
   </div>
 
   <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 text-center text-xs text-slate-400">
-    TOEIC 8-Week Study Tracker • Dữ liệu được lưu cục bộ (localStorage) trên thiết bị của bạn.
+    TOEIC 8-Week Study Tracker • Dữ liệu được đồng bộ đám mây tự động giữa các thiết bị.
   </footer>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'toeic-8week-tracker';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let db = null;
+    let auth = null;
+    let cloudUser = null;
+    let unsubscribeCloud = null;
+    let isApplyingCloudUpdate = false;
+
+    function setCloudBadge(statusText, colorClass) {
+      const txt = document.getElementById('cloud-sync-text');
+      const dot = document.getElementById('cloud-sync-dot');
+      if (txt) txt.textContent = statusText;
+      if (dot) dot.className = `w-2 h-2 rounded-full ${colorClass}`;
+    }
+
+    async function initCloudSync() {
+      if (!firebaseConfig) {
+        setCloudBadge('Lưu cục bộ', 'bg-slate-400');
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        cloudUser = auth.currentUser;
+        if (!cloudUser) {
+          setCloudBadge('Chưa đăng nhập', 'bg-rose-400');
+          return;
+        }
+
+        const userId = cloudUser.uid;
+        const stateRef = doc(db, 'artifacts', appId, 'users', userId, 'tracker', 'state');
+
+        if (unsubscribeCloud) unsubscribeCloud();
+        unsubscribeCloud = onSnapshot(
+          stateRef,
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data && data.payload) {
+                isApplyingCloudUpdate = true;
+                try {
+                  const remoteState = JSON.parse(data.payload);
+                  if (typeof window.applyRemoteState === 'function') {
+                    window.applyRemoteState(remoteState);
+                  }
+                } finally {
+                  isApplyingCloudUpdate = false;
+                }
+              }
+              setCloudBadge('Đã đồng bộ đám mây', 'bg-emerald-400');
+            } else {
+              // Đẩy dữ liệu hiện tại lên đám mây lần đầu
+              window.pushStateToCloud?.(window.getCurrentStateJson?.());
+              setCloudBadge('Đã đồng bộ đám mây', 'bg-emerald-400');
+            }
+          },
+          () => {
+            setCloudBadge('Lỗi đồng bộ', 'bg-rose-400');
+          }
+        );
+      } catch (err) {
+        setCloudBadge('Lưu cục bộ', 'bg-amber-400');
+      }
+    }
+
+    window.pushStateToCloud = async (jsonString) => {
+      if (!cloudUser || !db || isApplyingCloudUpdate || !jsonString) return;
+      try {
+        const stateRef = doc(db, 'artifacts', appId, 'users', cloudUser.uid, 'tracker', 'state');
+        await setDoc(stateRef, {
+          payload: jsonString,
+          updatedAt: Date.now()
+        });
+        setCloudBadge('Đã đồng bộ đám mây', 'bg-emerald-400');
+      } catch (err) {
+        setCloudBadge('Lỗi lưu đám mây', 'bg-rose-400');
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCloudSync();
+    });
+  </script>
 
   <script>
     // =====================================================
@@ -718,18 +821,6 @@
           result: '',
           done: false,
           isToday: true
-        },
-        {
-          id: 'd3',
-          dayLabel: 'Ngày 3 (T2, 21/12)',
-          skill: 'Listening - Part 2',
-          title: 'Listening Part 2 (15 câu đầu)',
-          duration: '~15–20 phút',
-          source: 'STUDY4',
-          tip: 'Nghe từ để hỏi (Where/When/Who/Why/Did...) và loại đáp án lặp từ/đồng âm bẫy.',
-          result: '',
-          done: false,
-          isToday: false
         },
         {
           id: 'd4',
@@ -986,705 +1077,35 @@
     }
 
     function saveState(showToastMsg = false) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const serialized = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      if (typeof window.pushStateToCloud === 'function') {
+        window.pushStateToCloud(serialized);
+      }
       if (showToastMsg) showToast(showToastMsg);
     }
 
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toast-msg').textContent = msg;
-      toast.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
-    }
+    window.getCurrentStateJson = () => JSON.stringify(state);
 
-    // =====================================================
-    // COUNTDOWN & SCORE CARDS
-    // =====================================================
-    function renderCountdown() {
-      const examDate = new Date('2027-02-12T00:00:00+07:00');
-      const now = new Date();
-      const diffMs = examDate - now;
-      const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-      document.getElementById('countdown-days').textContent = days;
-    }
-
-    function renderScoreCards() {
-      const container = document.getElementById('score-cards');
-      container.innerHTML = Object.entries(state.scores).map(([key, item]) => {
-        const pct = Math.min(100, Math.round((item.current / item.target) * 100));
-        return `
-          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 hover:border-slate-500 transition">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold uppercase tracking-wider ${item.text}">${item.label}</span>
-              <span class="text-xs font-semibold text-slate-400">${pct}% mục tiêu</span>
-            </div>
-            <div class="flex items-baseline gap-1.5 mb-2.5">
-              <input
-                type="number"
-                min="0"
-                max="${item.max}"
-                value="${item.current}"
-                onchange="updateScore('${key}', this.value)"
-                title="Nhấn để cập nhật điểm hiện tại"
-                class="w-16 bg-slate-900/90 border border-slate-600 focus:border-teal-400 rounded-lg px-2 py-0.5 text-xl font-extrabold text-white focus:outline-none"
-              />
-              <span class="text-sm text-slate-400 font-semibold">/ ${item.target}</span>
-            </div>
-            <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
-              <div class="h-full bg-gradient-to-r ${item.color} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function updateScore(key, val) {
-      const item = state.scores[key];
-      const num = Math.max(0, Math.min(item.max, parseInt(val, 10) || 0));
-      item.current = num;
-      saveState(`Đã cập nhật điểm ${item.label}: ${num}`);
+    window.applyRemoteState = (remoteState) => {
+      if (!remoteState || typeof remoteState !== 'object') return;
+      state = { ...structuredClone(DEFAULT_STATE), ...remoteState };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      syncTodayTaskByDate();
+      renderCountdown();
       renderScoreCards();
-    }
-
-    function updateOverallProgress() {
-      const total = state.dailyTasks.length;
-      const done = state.dailyTasks.filter(t => t.done).length;
-      const pct = total ? Math.round((done / total) * 100) : 0;
-      document.getElementById('overall-pct').textContent = `${pct}%`;
-      document.getElementById('overall-done').textContent = done;
-      document.getElementById('overall-total').textContent = total;
-      document.getElementById('overall-bar').style.width = `${pct}%`;
-      const week1Label = document.getElementById('week1-progress-label');
-      if (week1Label) week1Label.textContent = `${pct}% (${done}/${total} ngày)`;
-    }
-
-    // =====================================================
-    // TAB SWITCHING
-    // =====================================================
-    function switchTab(tab) {
-      ['roadmap', 'errorlog', 'practice', 'vocab', 'listening'].forEach(t => {
-        const section = document.getElementById(`tab-${t}`);
-        if (section) section.classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`tab-btn-${t}`);
-        if (!btn) return;
-        if (t === tab) {
-          btn.classList.add('active');
-          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
-        } else {
-          btn.classList.remove('active');
-          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
-        }
-      });
-      if (tab === 'listening') {
-        if (listeningMode === 'part2') renderListeningPart2();
-        else renderListeningDictation();
-      }
-    }
-
-    // =====================================================
-    // ERROR LOG DRILL PRACTICE (TARGET WEAKEST PARTS)
-    // =====================================================
-    const ERROR_DRILL_BANK = [
-      // --- Reading - Part 5 (Ưu tiên nhiều câu mới nhất) ---
-      {
-        part: 'Reading - Part 5',
-        question: 'All project proposals must be submitted to the manager ______ 5:00 P.M. this Friday.',
-        options: ['until', 'by', 'since', 'during'],
-        answer: 1,
-        explanation: '"submit" là hành động hoàn tất tại hoặc trước một hạn chót (deadline) → dùng "by". "until" dùng cho hành động kéo dài liên tục.'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'The customer service desk will remain open ______ 8:00 P.M. to accommodate evening visitors.',
-        options: ['by', 'until', 'within', 'ago'],
-        answer: 1,
-        explanation: '"remain open" (vẫn mở cửa) là trạng thái kéo dài liên tục cho đến một mốc thời gian → dùng "until".'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'Before renewing the annual contract, the operations manager carefully evaluated the ______ of the courier\'s delivery schedule.',
-        options: ['rely', 'reliably', 'reliability', 'reliable'],
-        answer: 2,
-        explanation: 'Sau mạo từ "the" và trước giới từ "of" cần một danh từ → chọn "reliability" (độ tin cậy).'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'During employee orientation, department head Desmond Pryce will explain ______ expectations to all new team members.',
-        options: ['him', 'he', 'his', 'himself'],
-        answer: 2,
-        explanation: 'Trước danh từ "expectations" cần một tính từ sở hữu → chọn "his" (những kỳ vọng của ông ấy).'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'After a thorough review, the board appointed the most ______ executive to lead the merger.',
-        options: ['qualify', 'qualified', 'qualification', 'qualifies'],
-        answer: 1,
-        explanation: 'Sau "the most" và trước danh từ "executive" cần tính từ → chọn "qualified" (đủ điều kiện / có năng lực).'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'Ms. Tanaka was praised for handling the client\'s urgent complaint so ______.',
-        options: ['profession', 'professional', 'professionally', 'professionalism'],
-        answer: 2,
-        explanation: 'Bổ nghĩa cho động từ "handling" cần trạng từ → chọn "professionally" (một cách chuyên nghiệp).'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: '______ the heavy rain, the outdoor product launch proceeded as scheduled.',
-        options: ['Although', 'Despite', 'Because', 'However'],
-        answer: 1,
-        explanation: 'Sau chỗ trống là cụm danh từ "the heavy rain" và mang nghĩa nhượng bộ → dùng giới từ "Despite".'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'The revised budget report should be sent to all regional directors ______ noon tomorrow.',
-        options: ['by', 'until', 'since', 'for'],
-        answer: 0,
-        explanation: '"be sent" là hành động hoàn tất trước hạn chót "noon tomorrow" → dùng "by".'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'Employees who wish to attend the workshop must register ______ the end of the week.',
-        options: ['before', 'while', 'during', 'unless'],
-        answer: 0,
-        explanation: 'Trước một mốc thời gian "the end of the week" dùng giới từ "before" (trước khi).'
-      },
-      {
-        part: 'Reading - Part 5',
-        question: 'The software update will improve system ______ and reduce loading times significantly.',
-        options: ['perform', 'performed', 'performance', 'performing'],
-        answer: 2,
-        explanation: 'Cần danh từ làm tân ngữ cho động từ "improve" (tạo thành cụm "system performance" = hiệu suất hệ thống).'
-      },
-      // --- Listening - Part 1 ---
-      {
-        part: 'Listening - Part 1',
-        question: 'Bạn nhìn thấy một bức tranh chụp căn phòng trống, KHÔNG có người, trên bàn đã bày sẵn các tách cà phê và tài liệu. Câu mô tả nào đúng?',
-        options: [
-          'Coffee cups are being cleaned on the table.',
-          'Coffee cups have been placed on the table.',
-          'A waiter is pouring coffee into cups.',
-          'Some chairs are being stacked in the corner.'
-        ],
-        answer: 1,
-        explanation: 'Tranh KHÔNG có người thì tuyệt đối tránh "being + V3/ed" (hành động đang diễn ra). Dùng hiện tại hoàn thành bị động "have been placed" để tả trạng thái kết quả có sẵn.'
-      },
-      {
-        part: 'Listening - Part 1',
-        question: 'Trong tranh, một vài chiếc xe đạp đã được dựng sẵn thành hàng sát tường ngoài tòa nhà, không có ai đứng gần đó. Câu nào mô tả chính xác?',
-        options: [
-          'Bicycles are being parked next to a building.',
-          'People are riding bicycles along the street.',
-          'Bicycles have been lined up along a wall.',
-          'A bicycle is being repaired by a mechanic.'
-        ],
-        answer: 2,
-        explanation: 'Không có người → loại ngay các đáp án có "being" hoặc chỉ hành động của người. "have been lined up" mô tả đúng trạng thái xe đạp đã xếp thành hàng.'
-      },
-      {
-        part: 'Listening - Part 1',
-        question: 'Trong tranh, nhiều cuốn sách và bút viết nằm rải rác trên mặt bàn làm việc, không có người xuất hiện. Câu nào đúng?',
-        options: [
-          'Some books are being read by a student.',
-          'Pens and books are scattered across a desk.',
-          'A woman is organizing documents on a shelf.',
-          'The desk is being moved to another room.'
-        ],
-        answer: 1,
-        explanation: 'Tranh không có người → dùng tính từ/trạng thái "are scattered across a desk" (nằm rải rác trên bàn).'
-      },
-      // --- Listening - Part 2 ---
-      {
-        part: 'Listening - Part 2',
-        question: '"Didn\'t Mr. Sato already approve the travel budget?"',
-        options: [
-          'Yes, the train ticket is very cheap.',
-          'He\'s waiting for the final receipts from accounting.',
-          'The meeting room is on the third floor.'
-        ],
-        answer: 1,
-        explanation: 'Part 2 thường trả lời gián tiếp bằng lý do/trạng thái liên quan (đang chờ hóa đơn từ kế toán) thay vì nói Yes/No thẳng.'
-      },
-      {
-        part: 'Listening - Part 2',
-        question: '"Have you had a chance to review the updated safety manual?"',
-        options: [
-          'Yes, I usually drive safely to work.',
-          'No, I went to the park yesterday.',
-          'It\'s been a very busy morning for our team.'
-        ],
-        answer: 2,
-        explanation: 'Đáp án A bẫy lặp từ "safety/safely". Đáp án C trả lời gián tiếp hợp lý (sáng nay bận nên chưa kịp xem).'
-      },
-      {
-        part: 'Listening - Part 2',
-        question: '"Should we order more printer paper before the conference starts?"',
-        options: [
-          'I just checked the supply closet and we have plenty.',
-          'The printer is manufactured in Japan.',
-          'Yes, I ordered a sandwich for lunch.'
-        ],
-        answer: 0,
-        explanation: 'Đáp án A trả lời gián tiếp rất tự nhiên cho câu hỏi Yes/No (đã kiểm tra tủ vật tư và vẫn còn rất nhiều).'
-      }
-    ];
-
-    let errorDrillIndex = 0;
-    let errorDrillAnswered = false;
-    let errorDrillQueue = [];
-
-    // Bộ mẫu sinh câu hỏi biến thể mới (tự động xoay vòng từ vựng/ngữ cảnh)
-    function generateDynamicDrillQuestions(count = 6) {
-      const names = ['Ms. Patel', 'Mr. Nguyen', 'Dr. Kim', 'Ms. Tran', 'Mr. Alvarez', 'Ms. Chen'];
-      const docs = ['quarterly report', 'budget proposal', 'safety checklist', 'contract renewal', 'travel itinerary', 'invoice summary'];
-      const times = ['5:00 P.M. tomorrow', 'noon this Friday', 'the end of the month', 'Wednesday morning', '9:00 A.M. Monday'];
-      const places = ['conference room', 'reception desk', 'lobby', 'training center', 'supply closet'];
-      const wordFamilies = [
-        { blank: 'The team carefully reviewed the ______ of the new software.', opts: ['reliable', 'reliably', 'reliability', 'rely'], ans: 2, exp: 'Sau mạo từ "the" và trước giới từ "of" cần danh từ → "reliability".' },
-        { blank: 'Customers were impressed by how ______ the staff solved the issue.', opts: ['efficient', 'efficiently', 'efficiency', 'efficiencies'], ans: 1, exp: 'Bổ nghĩa cho động từ "solved" cần trạng từ → "efficiently".' },
-        { blank: 'All applicants must submit a ______ copy of their certification.', opts: ['sign', 'signed', 'signing', 'signature'], ans: 1, exp: 'Trước danh từ "copy" cần quá khứ phân từ mang nghĩa bị động → "signed" (bản đã ký).' },
-        { blank: 'The director approved the ______ to extend the store hours.', opts: ['propose', 'proposed', 'proposal', 'proposing'], ans: 2, exp: 'Sau "the" và trước "to V" cần danh từ → "proposal" (đề xuất).' },
-        { blank: 'Sales figures remained ______ throughout the third quarter.', opts: ['stable', 'stably', 'stability', 'stabilize'], ans: 0, exp: 'Sau động từ nối "remained" cần tính từ → "stable" (ổn định).' }
-      ];
-
-      const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-      const generated = [];
-
-      for (let i = 0; i < count; i++) {
-        const type = i % 3;
-        if (type === 0) {
-          // Biến thể Part 5: by vs until
-          const isDeadline = Math.random() > 0.45;
-          const t = pick(times);
-          const d = pick(docs);
-          generated.push({
-            part: 'Reading - Part 5',
-            question: isDeadline
-              ? `[Câu mới] ${pick(names)} requested that the ${d} be finalized ______ ${t}.`
-              : `[Câu mới] The ${pick(places)} will stay open ______ ${t} for late-arriving guests.`,
-            options: ['until', 'by', 'since', 'during'],
-            answer: isDeadline ? 1 : 0,
-            explanation: isDeadline
-              ? '"be finalized" là hành động hoàn tất trước hạn chót → dùng "by".'
-              : '"stay open" là trạng thái kéo dài liên tục → dùng "until".'
-          });
-        } else if (type === 1) {
-          // Biến thể Part 5: Từ loại
-          const wf = pick(wordFamilies);
-          generated.push({
-            part: 'Reading - Part 5',
-            question: `[Câu mới] ${wf.blank}`,
-            options: wf.opts,
-            answer: wf.ans,
-            explanation: wf.exp
-          });
-        } else {
-          // Biến thể Part 1: Trạng thái kết quả vs đang diễn ra (being)
-          const item = pick(['wooden chairs', 'cardboard boxes', 'ceramic mugs', 'delivery carts', 'printed brochures']);
-          const loc = pick(['near the entrance', 'on the counter', 'beside the window', 'along the wall']);
-          generated.push({
-            part: 'Listening - Part 1',
-            question: `[Câu mới] Bức ảnh KHÔNG có người, chỉ thấy các ${item} đã nằm sẵn ${loc}. Câu nào đúng?`,
-            options: [
-              `Some ${item} are being repaired ${loc}.`,
-              `Some ${item} have been placed ${loc}.`,
-              `A worker is carrying ${item} ${loc}.`,
-              `Some ${item} are being painted ${loc}.`
-            ],
-            answer: 1,
-            explanation: 'Tranh KHÔNG có người → tránh "being + V3/ed" (đang diễn ra) và chọn "have been placed" (trạng thái kết quả đã đặt sẵn).'
-          });
-        }
-      }
-      return generated;
-    }
-
-    function addMoreSimilarDrills() {
-      const more = generateDynamicDrillQuestions(6);
-      errorDrillQueue.push(...more);
-      showToast(`Đã tạo thêm ${more.length} câu biến thể mới để luyện tiếp!`);
-      nextErrorDrillQuestion();
-    }
-
-    function getWeakestPartSummary() {
-      const counts = {};
-      (state.errorLogs || []).forEach(e => {
-        counts[e.skill] = (counts[e.skill] || 0) + 1;
-      });
-      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-      return sorted;
-    }
-
-    function toggleErrorDrill() {
-      const panel = document.getElementById('error-drill-panel');
-      if (!panel) return;
-      const isOpening = panel.classList.contains('hidden');
-      panel.classList.toggle('hidden');
-      if (isOpening) {
-        const weakest = getWeakestPartSummary();
-        const weakestEl = document.getElementById('error-drill-weakest');
-        if (weakestEl) {
-          weakestEl.innerHTML = weakest.length
-            ? `Các phần bạn đang sai nhiều nhất: ${weakest.slice(0, 3).map(([p, c]) => `<strong class="text-rose-700">${escapeHtml(p)} (${c} lỗi)</strong>`).join(' • ')}`
-            : 'Luyện tập tổng hợp các bẫy Part 1, Part 2 và Part 5.';
-        }
-        const weakParts = new Set(weakest.map(([p]) => p));
-        errorDrillQueue = [
-          ...ERROR_DRILL_BANK.filter(q => weakParts.has(q.part)).sort(() => Math.random() - 0.5),
-          ...ERROR_DRILL_BANK.filter(q => !weakParts.has(q.part)).sort(() => Math.random() - 0.5)
-        ];
-        errorDrillIndex = 0;
-        renderErrorDrillQuestion();
-      }
-    }
-
-    function renderErrorDrillQuestion() {
-      const body = document.getElementById('error-drill-body');
-      if (!body || !errorDrillQueue.length) return;
-      const q = errorDrillQueue[errorDrillIndex % errorDrillQueue.length];
-      errorDrillAnswered = false;
-
-      body.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">${escapeHtml(q.part)}</span>
-          <span class="text-xs font-semibold text-slate-500">Câu ${errorDrillIndex + 1} / ${errorDrillQueue.length}</span>
-        </div>
-        <p class="text-sm font-bold text-slate-900 leading-relaxed">${escapeHtml(q.question)}</p>
-        <div class="grid grid-cols-1 gap-2">
-          ${q.options.map((opt, i) => `
-            <button type="button" onclick="answerErrorDrill(${i})" data-ed-opt="${i}" class="ed-opt-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-400 text-xs sm:text-sm font-medium text-slate-800 transition cursor-pointer">
-              <strong class="mr-2">${String.fromCharCode(65 + i)}.</strong>${escapeHtml(opt)}
-            </button>
-          `).join('')}
-        </div>
-        <div id="ed-feedback" class="hidden rounded-xl p-3 text-xs sm:text-sm"></div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onclick="addMoreSimilarDrills()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold transition cursor-pointer">
-            ➕ Tạo thêm 6 câu tương tự
-          </button>
-          <button type="button" onclick="nextErrorDrillQuestion()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
-            Câu tiếp theo →
-          </button>
-        </div>
-      `;
-    }
-
-    function answerErrorDrill(selectedIdx) {
-      if (errorDrillAnswered) return;
-      errorDrillAnswered = true;
-      const q = errorDrillQueue[errorDrillIndex % errorDrillQueue.length];
-      const isCorrect = selectedIdx === q.answer;
-      const feedback = document.getElementById('ed-feedback');
-
-      document.querySelectorAll('.ed-opt-btn').forEach((btn, i) => {
-        btn.disabled = true;
-        btn.classList.remove('hover:bg-amber-50', 'hover:border-amber-400');
-        if (i === q.answer) {
-          btn.className = 'ed-opt-btn w-full text-left px-3.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-xs sm:text-sm font-bold text-emerald-900';
-        } else if (i === selectedIdx && !isCorrect) {
-          btn.className = 'ed-opt-btn w-full text-left px-3.5 py-2.5 rounded-xl border-2 border-rose-400 bg-rose-50 text-xs sm:text-sm font-semibold text-rose-800';
-        } else {
-          btn.classList.add('opacity-50');
-        }
-      });
-
-      feedback.className = `rounded-xl p-3 text-xs sm:text-sm border ${isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`;
-      feedback.innerHTML = `${isCorrect ? '✅ <strong>Chính xác!</strong>' : '❌ <strong>Chưa đúng!</strong>'} ${escapeHtml(q.explanation)}`;
-    }
-
-    function nextErrorDrillQuestion() {
-      errorDrillIndex = (errorDrillIndex + 1) % errorDrillQueue.length;
-      renderErrorDrillQuestion();
-    }
-
-    function exportErrorLogCSV() {
-      const headers = ['Ngày/Đề', 'Kỹ năng/Part', 'Lỗi/Bẫy gặp phải', 'Từ đồng nghĩa/Cấu trúc cần nhớ', 'Cách sửa'];
-      const rows = state.errorLogs.map(r => [r.date, r.skill, r.trap, r.vocab, r.fix]);
-      const csvContent = [headers, ...rows]
-        .map(row => row.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
-        .join('\n');
-
-      // Add UTF-8 BOM for proper Vietnamese display in Excel/Google Sheets
-      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'TOEIC_Error_Log_NgocThanh.csv';
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Đã xuất file CSV (UTF-8)');
-    }
-
-    // =====================================================
-    // TAB 3: PRACTICE SCRATCHPAD & TIMER
-    // =====================================================
-    let timerSeconds = 45;
-    let timerDefault = 45;
-    let timerInterval = null;
-
-    function formatTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    }
-
-    function setTimerPreset(seconds, label) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-      timerSeconds = seconds;
-      timerDefault = seconds;
-      document.getElementById('timer-display').textContent = formatTime(timerSeconds);
-      document.getElementById('timer-status').textContent = label;
-      document.getElementById('timer-toggle-btn').textContent = 'Bắt đầu';
-    }
-
-    function toggleTimer() {
-      const btn = document.getElementById('timer-toggle-btn');
-      if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-        btn.textContent = 'Tiếp tục';
-        document.getElementById('timer-status').textContent = 'Đang tạm dừng';
-        return;
-      }
-      if (timerSeconds <= 0) timerSeconds = timerDefault;
-      btn.textContent = 'Tạm dừng';
-      document.getElementById('timer-status').textContent = 'Đang đếm ngược...';
-      timerInterval = setInterval(() => {
-        timerSeconds--;
-        document.getElementById('timer-display').textContent = formatTime(Math.max(0, timerSeconds));
-        if (timerSeconds <= 0) {
-          clearInterval(timerInterval);
-          timerInterval = null;
-          btn.textContent = 'Bắt đầu';
-          document.getElementById('timer-status').textContent = '⏰ Hết giờ!';
-          showToast('⏰ Đã hết thời gian luyện tập!');
-        }
-      }, 1000);
-    }
-
-    function resetTimer() {
-      clearInterval(timerInterval);
-      timerInterval = null;
-      timerSeconds = timerDefault;
-      document.getElementById('timer-display').textContent = formatTime(timerSeconds);
-      document.getElementById('timer-status').textContent = 'Sẵn sàng';
-      document.getElementById('timer-toggle-btn').textContent = 'Bắt đầu';
-    }
-
-    function updateWordCount() {
-      const text = document.getElementById('practice-textarea').value;
-      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-      document.getElementById('word-count').textContent = words;
-      document.getElementById('char-count').textContent = text.length;
-    }
-
-    function onPracticeInput() {
-      state.practiceText = document.getElementById('practice-textarea').value;
-      updateWordCount();
-      saveState();
-    }
-
-    function savePracticeNote() {
-      state.practiceNote = document.getElementById('practice-note').value;
-      saveState();
-    }
-
-    function copyPracticeText() {
-      const text = document.getElementById('practice-textarea').value;
-      if (!text.trim()) return showToast('Chưa có nội dung để sao chép');
-      const note = document.getElementById('practice-note').value.trim();
-      const full = note ? `[${note}]\n\n${text}` : text;
-      const ta = document.createElement('textarea');
-      ta.value = full;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('Đã sao chép bài làm! Dán vào chat để mình chấm nhé');
-    }
-
-    function clearPracticeText() {
-      document.getElementById('practice-textarea').value = '';
-      state.practiceText = '';
-      updateWordCount();
-      saveState('Đã xóa nội dung nháp');
-    }
-
-    // =====================================================
-    // TAB 4: VOCABULARY & PARAPHRASE
-    // =====================================================
-    function setVocabViewMode(mode) {
-      vocabViewMode = mode;
-      const modes = ['table', 'flashcard', 'quiz', 'typing'];
-      modes.forEach(m => {
-        const btn = document.getElementById(`vocab-mode-${m}`);
-        const wrap = document.getElementById(`vocab-${m}-wrapper`);
-        if (btn) {
-          btn.className = m === mode
-            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer'
-            : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
-        }
-        if (wrap) {
-          wrap.classList.toggle('hidden', m !== mode);
-        }
-      });
-
-      if (mode === 'quiz') nextVocabQuizQuestion();
-      else if (mode === 'typing') nextVocabTypingQuestion();
-      else renderVocab();
-    }
-
-    function getFilteredVocab() {
-      const search = (document.getElementById('vocab-search')?.value || '').trim().toLowerCase();
-      const partFilter = document.getElementById('vocab-filter-part')?.value || 'ALL';
-      const statusFilter = document.getElementById('vocab-filter-status')?.value || 'ALL';
-
-      return (state.vocabList || []).filter(item => {
-        if (partFilter !== 'ALL' && item.part !== partFilter) return false;
-        if (statusFilter === 'MASTERED' && !item.mastered) return false;
-        if (statusFilter === 'LEARNING' && item.mastered) return false;
-        if (search) {
-          const hay = `${item.word} ${item.meaning} ${item.paraphrase} ${item.example}`.toLowerCase();
-          if (!hay.includes(search)) return false;
-        }
-        return true;
-      });
-    }
-
-    function renderVocab() {
-      const all = state.vocabList || [];
-      const masteredCount = all.filter(v => v.mastered).length;
-      const learningCount = all.length - masteredCount;
-      const masteryPct = all.length ? Math.round((masteredCount / all.length) * 100) : 0;
-
-      const statTotal = document.getElementById('vocab-stat-total');
-      const statLearning = document.getElementById('vocab-stat-learning');
-      const statMastered = document.getElementById('vocab-stat-mastered');
-      const masteryPctEl = document.getElementById('vocab-mastery-pct');
-      const masteryBarEl = document.getElementById('vocab-mastery-bar');
-      if (statTotal) statTotal.textContent = all.length;
-      if (statLearning) statLearning.textContent = learningCount;
-      if (statMastered) statMastered.textContent = masteredCount;
-      if (masteryPctEl) masteryPctEl.textContent = `${masteryPct}%`;
-      if (masteryBarEl) masteryBarEl.style.width = `${masteryPct}%`;
-
-      const filtered = getFilteredVocab();
-
-      // Render Table View
-      const tbody = document.getElementById('vocab-table-body');
-      if (tbody) {
-        if (filtered.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-sm">Không tìm thấy từ vựng nào phù hợp.</td></tr>`;
-        } else {
-          tbody.innerHTML = filtered.map(v => `
-            <tr class="hover:bg-slate-50 transition ${v.mastered ? 'bg-emerald-50/30' : ''}">
-              <td class="py-3 px-4">
-                <div class="flex items-center gap-1.5">
-                  <span class="font-bold text-slate-900">${escapeHtml(v.word)}</span>
-                  <button type="button" onclick="speakWord('${escapeHtml(v.word).replace(/'/g, "\\'")}')" title="Nghe phát âm" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-700 flex items-center justify-center text-xs transition cursor-pointer shrink-0">🔊</button>
-                </div>
-                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold uppercase">${escapeHtml(v.pos)}</span>
-              </td>
-              <td class="py-3 px-4">
-                <span class="inline-block px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold">${escapeHtml(v.part)}</span>
-              </td>
-              <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(v.meaning)}</td>
-              <td class="py-3 px-4 text-teal-700 font-medium">${escapeHtml(v.paraphrase || '—')}</td>
-              <td class="py-3 px-4 text-xs text-slate-600 italic">${escapeHtml(v.example || '—')}</td>
-              <td class="py-3 px-4 text-center">
-                <div class="flex flex-col items-center gap-1">
-                  <button type="button" onclick="toggleVocabMastered('${v.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${v.mastered ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">
-                    ${v.mastered ? '✓ Đã thuộc (5/5)' : `Cấp ${Math.min(5, v.correctCount || (v.mastered ? 5 : 0))}/5`}
-                  </button>
-                  <div class="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div class="h-full transition-all duration-300 ${v.mastered ? 'bg-emerald-500' : 'bg-amber-400'}" style="width: ${Math.min(100, ((v.mastered ? 5 : (v.correctCount || 0)) / 5) * 100)}%"></div>
-                  </div>
-                </div>
-              </td>
-              <td class="py-3 px-4 text-center">
-                <div class="flex items-center justify-center gap-1">
-                  <button type="button" onclick="editVocabEntry('${v.id}')" class="px-2 py-1 rounded-lg text-teal-600 hover:bg-teal-50 text-xs font-semibold transition cursor-pointer">Sửa</button>
-                  <button type="button" onclick="deleteVocab('${v.id}')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
-                </div>
-              </td>
-            </tr>
-          `).join('');
-        }
-      }
-
-      // Render Flashcard View
-      const cardWrap = document.getElementById('vocab-flashcard-wrapper');
-      if (cardWrap) {
-        if (filtered.length === 0) {
-          cardWrap.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 py-10 text-center text-slate-400 text-sm">Không tìm thấy flashcard nào phù hợp.</div>`;
-        } else {
-          cardWrap.innerHTML = filtered.map(v => {
-            const isRevealed = revealedVocabIds.has(v.id);
-            return `
-              <div class="rounded-2xl border p-5 flex flex-col justify-between transition shadow-xs ${v.mastered ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-white'}">
-                <div>
-                  <div class="flex items-center justify-between gap-2 mb-3">
-                    <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-bold">${escapeHtml(v.part)}</span>
-                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold uppercase">${escapeHtml(v.pos)}</span>
-                  </div>
-
-                  <div class="text-center py-4">
-                    <div class="flex items-center justify-center gap-2">
-                      <div class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(v.word)}</div>
-                      <button type="button" onclick="speakWord('${escapeHtml(v.word).replace(/'/g, "\\'")}')" title="Nghe phát âm" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-700 flex items-center justify-center text-sm transition cursor-pointer shrink-0">🔊</button>
-                    </div>
-                    ${v.paraphrase ? `<div class="text-xs text-teal-700 font-medium mt-1">≈ ${escapeHtml(v.paraphrase)}</div>` : ''}
-                  </div>
-
-                  <!-- Concealed Meaning Box -->
-                  <div onclick="toggleRevealVocab('${v.id}')" class="mt-2 p-3.5 rounded-xl border cursor-pointer transition text-center ${isRevealed ? 'bg-slate-50 border-slate-200' : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'}">
-                    ${isRevealed ? `
-                      <div class="text-sm font-bold text-slate-900">${escapeHtml(v.meaning)}</div>
-                      ${v.example ? `<div class="text-xs text-slate-600 italic mt-1.5">"${escapeHtml(v.example)}"</div>` : ''}
-                      <div class="text-[10px] text-slate-400 mt-2 uppercase font-semibold">Bấm để che nghĩa lại</div>
-                    ` : `
-                      <div class="text-xs font-bold tracking-wide uppercase">👁️ Bấm để hiện nghĩa &amp; ví dụ</div>
-                    `}
-                  </div>
-                </div>
-
-                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <button type="button" onclick="toggleVocabMastered('${v.id}')" class="flex-1 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${v.mastered ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">
-                    ${v.mastered ? '✓ Đã thuộc (5/5)' : `Cấp ${Math.min(5, v.correctCount || 0)}/5 • Đánh dấu thuộc`}
-                  </button>
-                  <button type="button" onclick="deleteVocab('${v.id}')" class="px-3 py-1.5 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">
-                    Xóa
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('');
-        }
-      }
-    }
-
-    function addVocabEntry(e) {
-      e.preventDefault();
-      const entry = {
-        id: 'v_' + Date.now(),
-        word: document.getElementById('vocab-word').value.trim(),
-        pos: document.getElementById('vocab-pos').value,
-        meaning: document.getElementById('vocab-meaning').value.trim(),
-        paraphrase: document.getElementById('vocab-paraphrase').value.trim(),
-        part: document.getElementById('vocab-part').value,
-        example: document.getElementById('vocab-example').value.trim(),
-        correctCount: 0,
-        mastered: false
-      };
-      if (!state.vocabList) state.vocabList = [];
-      state.vocabList.unshift(entry);
-      saveState(`Đã thêm từ mới "${entry.word}"!`);
+      renderTodayMission();
+      renderDailyTasks();
+      renderRoadmapOverview();
+      updateOverallProgress();
+      renderErrorLogs();
       renderVocab();
-      document.getElementById('vocab-form').reset();
-      document.getElementById('vocab-part').value = 'Part 7';
-    }
+      const ta = document.getElementById('practice-textarea');
+      const note = document.getElementById('practice-note');
+      if (ta && document.activeElement !== ta) ta.value = state.practiceText || '';
+      if (note && document.activeElement !== note) note.value = state.practiceNote || '';
+      updateWordCount();
+    };
 
     function toggleVocabMastered(id) {
       const item = (state.vocabList || []).find(v => v.id === id);
