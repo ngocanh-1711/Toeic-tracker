@@ -1759,7 +1759,10 @@
           tbody.innerHTML = filtered.map(v => `
             <tr class="hover:bg-slate-50 transition ${v.mastered ? 'bg-emerald-50/30' : ''}">
               <td class="py-3 px-4">
-                <div class="font-bold text-slate-900">${escapeHtml(v.word)}</div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-slate-900">${escapeHtml(v.word)}</span>
+                  <button type="button" onclick="speakWord('${escapeHtml(v.word).replace(/'/g, "\\'")}')" title="Nghe phát âm" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-700 flex items-center justify-center text-xs transition cursor-pointer shrink-0">🔊</button>
+                </div>
                 <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold uppercase">${escapeHtml(v.pos)}</span>
               </td>
               <td class="py-3 px-4">
@@ -1806,7 +1809,10 @@
                   </div>
 
                   <div class="text-center py-4">
-                    <div class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(v.word)}</div>
+                    <div class="flex items-center justify-center gap-2">
+                      <div class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(v.word)}</div>
+                      <button type="button" onclick="speakWord('${escapeHtml(v.word).replace(/'/g, "\\'")}')" title="Nghe phát âm" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-700 flex items-center justify-center text-sm transition cursor-pointer shrink-0">🔊</button>
+                    </div>
                     ${v.paraphrase ? `<div class="text-xs text-teal-700 font-medium mt-1">≈ ${escapeHtml(v.paraphrase)}</div>` : ''}
                   </div>
 
@@ -1941,7 +1947,10 @@
 
         <div class="text-center py-3">
           <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Chọn nghĩa tiếng Việt đúng cho từ</div>
-          <div class="text-3xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(vocabQuizItem.word)}</div>
+          <div class="flex items-center justify-center gap-2">
+            <div class="text-3xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(vocabQuizItem.word)}</div>
+            <button type="button" onclick="speakWord('${escapeHtml(vocabQuizItem.word).replace(/'/g, "\\'")}')" title="Nghe phát âm" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-700 flex items-center justify-center text-base transition cursor-pointer shrink-0">🔊</button>
+          </div>
           ${vocabQuizItem.paraphrase ? `<div class="text-xs text-teal-700 font-medium mt-1.5">Gợi ý paraphrase: ${escapeHtml(vocabQuizItem.paraphrase)}</div>` : ''}
         </div>
 
@@ -2290,6 +2299,18 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function speakWord(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Trình duyệt này chưa hỗ trợ đọc phát âm');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(String(text || '').trim());
+      utter.lang = 'en-US';
+      utter.rate = 0.9;
+      window.speechSynthesis.speak(utter);
     }
 
     // =====================================================
