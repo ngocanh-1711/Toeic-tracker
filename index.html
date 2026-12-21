@@ -667,6 +667,18 @@
           tip: 'Xác định trước chỗ trống cần từ loại/thì/giới từ hay nghĩa.',
           result: '',
           done: false,
+          isToday: false
+        },
+        {
+          id: 'd3',
+          dayLabel: 'Ngày 3 (T2, 21/12)',
+          skill: 'Listening - Part 2',
+          title: 'Listening Part 2 (15 câu đầu)',
+          duration: '~15–20 phút',
+          source: 'STUDY4',
+          tip: 'Nghe từ để hỏi (Where/When/Who/Why/Did...) và loại đáp án lặp từ/đồng âm bẫy.',
+          result: '',
+          done: false,
           isToday: true
         },
         {
@@ -2762,7 +2774,19 @@
     // =====================================================
     // INIT
     // =====================================================
+    function syncTodayTaskByDate() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const todayKey = `${dd}/${mm}`;
+      const matched = (state.dailyTasks || []).find(t => String(t.dayLabel || '').includes(todayKey));
+      if (matched) {
+        state.dailyTasks.forEach(t => { t.isToday = (t.id === matched.id); });
+      }
+    }
+
     function init() {
+      syncTodayTaskByDate();
       renderCountdown();
       renderScoreCards();
       renderTodayMission();
