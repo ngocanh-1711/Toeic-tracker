@@ -1769,9 +1769,14 @@
               <td class="py-3 px-4 text-teal-700 font-medium">${escapeHtml(v.paraphrase || '—')}</td>
               <td class="py-3 px-4 text-xs text-slate-600 italic">${escapeHtml(v.example || '—')}</td>
               <td class="py-3 px-4 text-center">
-                <button type="button" onclick="toggleVocabMastered('${v.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${v.mastered ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">
-                  ${v.mastered ? '✓ Đã thuộc' : 'Cần ôn lại'}
-                </button>
+                <div class="flex flex-col items-center gap-1">
+                  <button type="button" onclick="toggleVocabMastered('${v.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${v.mastered ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">
+                    ${v.mastered ? '✓ Đã thuộc (5/5)' : `Cấp ${Math.min(5, v.correctCount || (v.mastered ? 5 : 0))}/5`}
+                  </button>
+                  <div class="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div class="h-full transition-all duration-300 ${v.mastered ? 'bg-emerald-500' : 'bg-amber-400'}" style="width: ${Math.min(100, ((v.mastered ? 5 : (v.correctCount || 0)) / 5) * 100)}%"></div>
+                  </div>
+                </div>
               </td>
               <td class="py-3 px-4 text-center">
                 <div class="flex items-center justify-center gap-1">
@@ -1819,7 +1824,7 @@
 
                 <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <button type="button" onclick="toggleVocabMastered('${v.id}')" class="flex-1 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${v.mastered ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">
-                    ${v.mastered ? '✓ Đã thuộc' : 'Đánh dấu đã thuộc'}
+                    ${v.mastered ? '✓ Đã thuộc (5/5)' : `Cấp ${Math.min(5, v.correctCount || 0)}/5 • Đánh dấu thuộc`}
                   </button>
                   <button type="button" onclick="deleteVocab('${v.id}')" class="px-3 py-1.5 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">
                     Xóa
@@ -1842,6 +1847,7 @@
         paraphrase: document.getElementById('vocab-paraphrase').value.trim(),
         part: document.getElementById('vocab-part').value,
         example: document.getElementById('vocab-example').value.trim(),
+        correctCount: 0,
         mastered: false
       };
       if (!state.vocabList) state.vocabList = [];
@@ -1856,7 +1862,8 @@
       const item = (state.vocabList || []).find(v => v.id === id);
       if (!item) return;
       item.mastered = !item.mastered;
-      saveState(item.mastered ? `Đã thuộc "${item.word}"!` : `Chuyển "${item.word}" sang Cần ôn lại`);
+      item.correctCount = item.mastered ? 5 : 0;
+      saveState(item.mastered ? `Đã thuộc "${item.word}" (5/5)!` : `Đặt lại "${item.word}" về Cấp 0/5`);
       renderVocab();
     }
 
@@ -1979,16 +1986,26 @@
       const realItem = (state.vocabList || []).find(v => v.id === vocabQuizItem.id);
       if (isCorrect) {
         vocabStreak++;
-        if (realItem) realItem.mastered = true;
-        saveState(`Đúng rồi! Đã đánh dấu "${vocabQuizItem.word}" là Đã thuộc.`);
+        if (realItem) {
+          realItem.correctCount = Math.min(5, (realItem.correctCount || 0) + 1);
+          if (realItem.correctCount >= 5) {
+            realItem.mastered = true;
+            saveState(`🎉 Chúc mừng! Bạn đã đúng 5/5 lần và thuộc hẳn từ "${vocabQuizItem.word}"!`);
+          } else {
+            saveState(`Đúng rồi! "${vocabQuizItem.word}" lên Cấp ${realItem.correctCount}/5.`);
+          }
+        }
         feedback.className = 'rounded-xl p-3.5 text-sm font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
-        feedback.innerHTML = `✅ Chính xác! <strong>${escapeHtml(vocabQuizItem.word)}</strong> = <strong>${escapeHtml(vocabQuizItem.meaning)}</strong>${vocabQuizItem.example ? `<div class="text-xs italic mt-1 text-emerald-700">"${escapeHtml(vocabQuizItem.example)}"</div>` : ''}`;
+        feedback.innerHTML = `✅ Chính xác! <strong>${escapeHtml(vocabQuizItem.word)}</strong> = <strong>${escapeHtml(vocabQuizItem.meaning)}</strong> <span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-200/70 text-emerald-900 text-xs font-bold">Cấp ${realItem ? realItem.correctCount : 1}/5</span>${vocabQuizItem.example ? `<div class="text-xs italic mt-1 text-emerald-700">"${escapeHtml(vocabQuizItem.example)}"</div>` : ''}`;
       } else {
         vocabStreak = 0;
-        if (realItem) realItem.mastered = false;
-        saveState(`Chưa đúng — "${vocabQuizItem.word}" giữ ở Cần ôn lại.`);
+        if (realItem) {
+          realItem.correctCount = Math.max(0, (realItem.correctCount || 0) - 1);
+          realItem.mastered = false;
+        }
+        saveState(`Chưa đúng — "${vocabQuizItem.word}" lùi về Cấp ${realItem ? realItem.correctCount : 0}/5.`);
         feedback.className = 'rounded-xl p-3.5 text-sm font-medium bg-rose-50 border border-rose-200 text-rose-800';
-        feedback.innerHTML = `❌ Chưa đúng. Đáp án đúng là: <strong>${escapeHtml(vocabQuizItem.meaning)}</strong>`;
+        feedback.innerHTML = `❌ Chưa đúng. Đáp án đúng là: <strong>${escapeHtml(vocabQuizItem.meaning)}</strong> <span class="ml-1 px-2 py-0.5 rounded-full bg-rose-200/70 text-rose-900 text-xs font-bold">Cấp ${realItem ? realItem.correctCount : 0}/5</span>`;
       }
       renderVocab();
     }
@@ -2058,18 +2075,28 @@
       input.disabled = true;
       if (isCorrect) {
         vocabStreak++;
-        if (realItem) realItem.mastered = true;
-        saveState(`Chuẩn xác! "${vocabTypingItem.word}" đã chuyển sang Đã thuộc.`);
+        if (realItem) {
+          realItem.correctCount = Math.min(5, (realItem.correctCount || 0) + 1);
+          if (realItem.correctCount >= 5) {
+            realItem.mastered = true;
+            saveState(`🎉 Chuẩn xác! "${vocabTypingItem.word}" đạt 5/5 — Đã thuộc hẳn!`);
+          } else {
+            saveState(`Chuẩn xác! "${vocabTypingItem.word}" lên Cấp ${realItem.correctCount}/5.`);
+          }
+        }
         input.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
         feedback.className = 'rounded-xl p-3.5 text-sm font-medium bg-emerald-50 border border-emerald-200 text-emerald-800';
-        feedback.innerHTML = `✅ Chính xác! <strong>${escapeHtml(vocabTypingItem.word)}</strong>${vocabTypingItem.example ? `<div class="text-xs italic mt-1 text-emerald-700">"${escapeHtml(vocabTypingItem.example)}"</div>` : ''}`;
+        feedback.innerHTML = `✅ Chính xác! <strong>${escapeHtml(vocabTypingItem.word)}</strong> <span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-200/70 text-emerald-900 text-xs font-bold">Cấp ${realItem ? realItem.correctCount : 1}/5</span>${vocabTypingItem.example ? `<div class="text-xs italic mt-1 text-emerald-700">"${escapeHtml(vocabTypingItem.example)}"</div>` : ''}`;
       } else {
         vocabStreak = 0;
-        if (realItem) realItem.mastered = false;
-        saveState(`Chưa đúng — "${vocabTypingItem.word}" giữ ở Cần ôn lại.`);
+        if (realItem) {
+          realItem.correctCount = Math.max(0, (realItem.correctCount || 0) - 1);
+          realItem.mastered = false;
+        }
+        saveState(`Chưa đúng — "${vocabTypingItem.word}" lùi về Cấp ${realItem ? realItem.correctCount : 0}/5.`);
         input.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-900');
         feedback.className = 'rounded-xl p-3.5 text-sm font-medium bg-rose-50 border border-rose-200 text-rose-800';
-        feedback.innerHTML = `❌ Chưa đúng. Đáp án đúng là: <strong>${escapeHtml(vocabTypingItem.word)}</strong>`;
+        feedback.innerHTML = `❌ Chưa đúng. Đáp án đúng là: <strong>${escapeHtml(vocabTypingItem.word)}</strong> <span class="ml-1 px-2 py-0.5 rounded-full bg-rose-200/70 text-rose-900 text-xs font-bold">Cấp ${realItem ? realItem.correctCount : 0}/5</span>`;
       }
       renderVocab();
     }
