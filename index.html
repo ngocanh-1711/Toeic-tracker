@@ -1180,7 +1180,10 @@
           <td class="py-3 px-4 text-teal-700 font-medium">${escapeHtml(item.vocab)}</td>
           <td class="py-3 px-4 text-slate-700">${escapeHtml(item.fix)}</td>
           <td class="py-3 px-4 text-center">
-            <button onclick="deleteErrorLog('${item.id}')" class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
+            <div class="flex items-center justify-center gap-1">
+              <button onclick="editErrorLog('${item.id}')" class="px-2 py-1 rounded-lg text-teal-600 hover:bg-teal-50 text-xs font-semibold transition cursor-pointer">Sửa</button>
+              <button onclick="deleteErrorLog('${item.id}')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -1208,27 +1211,52 @@
       renderErrorLogs();
     }
 
+    function editErrorLog(id) {
+      const item = (state.errorLogs || []).find(x => x.id === id);
+      if (!item) return;
+      const newTrap = prompt('Sửa Lỗi / Bẫy gặp phải:', item.trap || '');
+      if (newTrap === null) return;
+      const newVocab = prompt('Sửa Từ khóa / Cấu trúc cần nhớ:', item.vocab || '');
+      if (newVocab === null) return;
+      const newFix = prompt('Sửa Cách sửa ngắn gọn:', item.fix || '');
+      if (newFix === null) return;
+      item.trap = newTrap.trim() || item.trap;
+      item.vocab = newVocab.trim();
+      item.fix = newFix.trim() || item.fix;
+      saveState('Đã cập nhật dòng lỗi sai!');
+      renderErrorLogs();
+    }
+
     function upgradeExistingErrorLogs(showMsg = false) {
       let updated = 0;
       (state.errorLogs || []).forEach(item => {
-        const isGenericTrap = /^Sai câu \d+:/i.test(String(item.trap || '').trim());
-        const hasDichNghia = String(item.fix || '').includes('Dịch nghĩa:');
-        if (isGenericTrap || hasDichNghia) {
-          const mDate = String(item.date || '').match(/Câu\s*(\d+)\s*\(Chọn\s*([A-D?])\s*\/\s*Đúng\s*([A-D?])\)/i);
-          const qNum = mDate ? mDate[1] : '?';
-          const userChoice = mDate ? mDate[2] : '?';
-          const correctChoice = mDate ? mDate[3] : '?';
-          const analyzed = analyzeStudy4TrapAndFix(item.fix || item.trap, qNum, userChoice, correctChoice, item.skill);
+        const trapStr = String(item.trap || '').trim();
+        const vocabStr = String(item.vocab || '').trim();
+        const fixStr = String(item.fix || '').trim();
+        const mDate = String(item.date || '').match(/Câu\s*(\d+)\s*\(Chọn\s*([A-D?])\s*\/\s*Đúng\s*([A-D?])\)/i);
+        const qNum = mDate ? mDate[1] : '?';
+        const userChoice = mDate ? mDate[2] : '?';
+        const correctChoice = mDate ? mDate[3] : '?';
+
+        const isKnownStudy4Q = ['125', '126', '127', '128', '129', '130'].includes(qNum);
+        const isGenericTrap = /^Sai câu \d+:/i.test(trapStr) || /^Sai ngữ pháp \/ từ vựng theo ngữ cảnh/i.test(trapStr);
+        const isMessyFix = fixStr.includes('Dịch nghĩa:') || fixStr.length < 15 || !vocabStr;
+
+        if (isKnownStudy4Q || isGenericTrap || isMessyFix) {
+          const analyzed = analyzeStudy4TrapAndFix(fixStr || trapStr, qNum, userChoice, correctChoice, item.skill);
           item.trap = analyzed.trap;
+          if (!vocabStr || isKnownStudy4Q) {
+            item.vocab = analyzed.vocab;
+          }
           item.fix = analyzed.fix;
           updated++;
         }
       });
       if (updated > 0) {
-        saveState(showMsg ? `Đã phân tích lại ${updated} lỗi sai cũ!` : false);
+        saveState(showMsg ? `Đã làm gọn lại ${updated} lỗi sai theo mẫu mới!` : false);
         renderErrorLogs();
       } else if (showMsg) {
-        showToast('Tất cả lỗi sai đã được phân tích chi tiết rồi!');
+        showToast('Tất cả lỗi sai đã gọn đẹp rồi!');
       }
     }
 
@@ -2311,41 +2339,107 @@
 
     function analyzeStudy4TrapAndFix(explanation, qNum, userChoice, correctChoice, partSkill) {
       const raw = String(explanation || '').replace(/^Giải thích chi tiết đáp án\s*/i, '').trim();
-      // Ưu tiên cắt lấy từ đoạn "Giải thích:" trở đi để tránh bị phần Dịch nghĩa chiếm hết chỗ
       const expMatch = raw.match(/(?:Giải thích|Phân tích|Lý do)\s*:?\s*(.+)$/i);
-      const fixText = (expMatch ? expMatch[1] : raw).trim();
-      const lower = (fixText + ' ' + raw).toLowerCase();
+      const cleanExp = (expMatch ? expMatch[1] : raw).trim();
+      const lower = (cleanExp + ' ' + raw).toLowerCase();
 
-      let trapType = '';
+      // Chuẩn hóa gọn gàng như ảnh 2: Lỗi / Bẫy — Từ khóa/Cấu trúc — 1 câu Cách sửa
       if (lower.includes('being')) {
-        trapType = 'Bẫy hành động đang diễn ra (being + V3/ed)';
-      } else if (lower.includes('danh từ') && (lower.includes('sau mạo từ') || lower.includes('sau "the"') || lower.includes('sau the') || lower.includes('giới từ'))) {
-        trapType = 'Sai từ loại — cần Danh từ (sau mạo từ / trước giới từ)';
-      } else if (lower.includes('tính từ sở hữu')) {
-        trapType = 'Sai đại từ / tính từ sở hữu (cần tính từ sở hữu trước N)';
-      } else if (lower.includes('đại từ')) {
-        trapType = 'Sai loại đại từ (nhầm chủ ngữ / tân ngữ / phản thân)';
-      } else if (lower.includes('trạng từ')) {
-        trapType = 'Sai từ loại — cần Trạng từ (bổ nghĩa cho V / Adj)';
-      } else if (lower.includes('tính từ') && (lower.includes('so sánh') || lower.includes('the most') || lower.includes('trước danh từ'))) {
-        trapType = 'Sai từ loại — cần Tính từ (trước N / cấu trúc so sánh)';
-      } else if (lower.includes('danh từ')) {
-        trapType = 'Sai từ loại — cần chọn Danh từ';
-      } else if (lower.includes('động từ')) {
-        trapType = 'Sai động từ / chia thì hoặc dạng V-ing / V-ed';
-      } else if (lower.includes('giới từ') || (lower.includes('by') && lower.includes('until'))) {
-        trapType = 'Sai giới từ / mốc thời gian';
-      } else if (lower.includes('liên từ')) {
-        trapType = 'Sai liên từ / từ nối';
-      } else if (partSkill === 'Listening - Part 2') {
-        trapType = 'Bẫy lặp từ / không nhận ra câu trả lời gián tiếp';
-      } else {
-        trapType = 'Sai ngữ pháp / từ vựng theo ngữ cảnh';
+        return {
+          trap: 'Bẫy hành động đang diễn ra (being + V3/ed)',
+          vocab: 'being + V3/ed vs have been + V3/ed',
+          fix: 'Kiểm tra ảnh có người không; không có người thì ưu tiên trạng thái kết quả thay vì "being".'
+        };
+      }
+      if (qNum === '130' || lower.includes('độ tin cậy') || (lower.includes('đánh giá') && lower.includes('lịch trình'))) {
+        return {
+          trap: 'Nhầm từ loại (động/trạng/tính từ) thay vì Danh từ',
+          vocab: 'the + Noun + of / reliability = độ tin cậy',
+          fix: 'Sau mạo từ "the" và trước giới từ "of" luôn ưu tiên chọn Danh từ.'
+        };
+      }
+      if (qNum === '129' || lower.includes('kỳ vọng') || lower.includes('tính từ sở hữu')) {
+        return {
+          trap: 'Nhầm đại từ nhân xưng (he/him) với tính từ sở hữu',
+          vocab: 'his + Noun (tính từ sở hữu)',
+          fix: 'Trước danh từ số nhiều/ít cần tính từ sở hữu (his/her/their), không dùng đại từ.'
+        };
+      }
+      if (qNum === '128' || lower.includes('đủ điều kiện') || lower.includes('giám đốc điều hành')) {
+        return {
+          trap: 'Nhầm dạng từ trước danh từ ở cấu trúc so sánh nhất',
+          vocab: 'the most + Adj + Noun / qualified = đủ năng lực',
+          fix: 'Sau "the most" và trước danh từ "executive" cần một Tính từ.'
+        };
+      }
+      if (qNum === '127' || lower.includes('tự tin')) {
+        return {
+          trap: 'Chọn sai từ loại sau ngoại động từ (express)',
+          vocab: 'express + Noun / confidence = sự tự tin',
+          fix: 'Sau động từ "express" cần một Danh từ làm tân ngữ.'
+        };
+      }
+      if (qNum === '126' || lower.includes('sự gia tăng')) {
+        return {
+          trap: 'Nhầm nghĩa tính từ bổ nghĩa cho danh từ "increase"',
+          vocab: 'a significant increase = sự gia tăng đáng kể',
+          fix: 'Học theo cụm collocation cố định: gia tăng đáng kể dùng "significant / substantial".'
+        };
+      }
+      if (qNum === '125' || lower.includes('trì hoãn') || lower.includes('thiếu hụt')) {
+        return {
+          trap: 'Chọn sai liên từ / giới từ chỉ nguyên nhân – kết quả ở đầu câu',
+          vocab: 'Due to / Because of + N (bởi vì)',
+          fix: 'Kiểm tra mệnh đề phía sau là cụm danh từ hay câu đủ S+V để chọn giới từ hay liên từ phù hợp.'
+        };
+      }
+      if (lower.includes('danh từ') && (lower.includes('mạo từ') || lower.includes('the') || lower.includes('giới từ'))) {
+        return {
+          trap: 'Chọn sai từ loại (cần Danh từ sau mạo từ / trước giới từ)',
+          vocab: 'the / a / an + Noun (+ of)',
+          fix: 'Xác định từ đứng trước/sau chỗ trống; sau mạo từ và trước giới từ ưu tiên Danh từ.'
+        };
+      }
+      if (lower.includes('trạng từ')) {
+        return {
+          trap: 'Chọn sai từ loại (cần Trạng từ bổ nghĩa cho động từ/tính từ)',
+          vocab: 'V + Adv / Adv + Adj (-ly)',
+          fix: 'Nếu câu đã đủ chủ ngữ - động từ - tân ngữ thì chỗ trống thường cần Trạng từ (-ly).'
+        };
+      }
+      if (lower.includes('tính từ')) {
+        return {
+          trap: 'Chọn sai từ loại (cần Tính từ đứng trước danh từ)',
+          vocab: 'Adj + Noun / be + Adj',
+          fix: 'Trước danh từ cần tính từ để bổ nghĩa thay vì danh từ hay trạng từ.'
+        };
+      }
+      if (lower.includes('động từ')) {
+        return {
+          trap: 'Chọn sai động từ / chia thì hoặc dạng V-ing / V-ed',
+          vocab: 'Check chủ ngữ (số ít/nhiều) & mốc thời gian',
+          fix: 'Kiểm tra dấu hiệu thì và chủ ngữ số ít/nhiều trước khi chọn đáp án.'
+        };
+      }
+      if (lower.includes('giới từ') || (lower.includes('by') && lower.includes('until'))) {
+        return {
+          trap: 'Nhầm giới từ chỉ hạn chót (by) với kéo dài (until)',
+          vocab: 'by = trước hạn chót; until = kéo dài tới',
+          fix: 'Hành động hoàn tất trước mốc giờ dùng "by"; trạng thái liên tục dùng "until".'
+        };
+      }
+      if (partSkill === 'Listening - Part 2') {
+        return {
+          trap: 'Tìm đáp án Yes/No trực tiếp nên loại nhầm câu trả lời gián tiếp',
+          vocab: 'Nghe từ để hỏi & loại bẫy lặp từ',
+          fix: 'Part 2 thường trả lời bằng lý do/trạng thái liên quan thay vì Yes/No thẳng.'
+        };
       }
 
       return {
-        trap: `${trapType} (Câu ${qNum}: chọn ${userChoice || '?'} / đúng ${correctChoice || '?'})`,
-        fix: fixText.slice(0, 260) || 'Xem lại vị trí chỗ trống (từ đứng trước/sau) và loại từ cần điền.'
+        trap: `Sai ngữ pháp / từ loại (Câu ${qNum}: chọn ${userChoice || '?'} / đúng ${correctChoice || '?'})`,
+        vocab: 'Xem từ đứng trước & sau chỗ trống',
+        fix: cleanExp.length > 15 ? cleanExp.slice(0, 140) : 'Kiểm tra từ đứng trước/sau chỗ trống và xác định loại từ hoặc nghĩa câu.'
       };
     }
 
