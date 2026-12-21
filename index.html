@@ -1107,6 +1107,642 @@
       updateWordCount();
     };
 
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
+    }
+
+    // =====================================================
+    // COUNTDOWN & SCORE CARDS
+    // =====================================================
+    function renderCountdown() {
+      const examDate = new Date('2027-02-12T00:00:00+07:00');
+      const now = new Date();
+      const diffMs = examDate - now;
+      const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+      const el = document.getElementById('countdown-days');
+      if (el) el.textContent = days;
+    }
+
+    function renderScoreCards() {
+      const container = document.getElementById('score-cards');
+      if (!container) return;
+      container.innerHTML = Object.entries(state.scores).map(([key, item]) => {
+        const pct = Math.min(100, Math.round((item.current / item.target) * 100));
+        return `
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 hover:border-slate-500 transition">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold uppercase tracking-wider ${item.text}">${item.label}</span>
+              <span class="text-xs font-semibold text-slate-400">${pct}% mục tiêu</span>
+            </div>
+            <div class="flex items-baseline gap-1.5 mb-2.5">
+              <input
+                type="number"
+                min="0"
+                max="${item.max}"
+                value="${item.current}"
+                onchange="updateScore('${key}', this.value)"
+                title="Nhấn để cập nhật điểm hiện tại"
+                class="w-16 bg-slate-900/90 border border-slate-600 focus:border-teal-400 rounded-lg px-2 py-0.5 text-xl font-extrabold text-white focus:outline-none"
+              />
+              <span class="text-sm text-slate-400 font-semibold">/ ${item.target}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r ${item.color} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateScore(key, val) {
+      const item = state.scores[key];
+      const num = Math.max(0, Math.min(item.max, parseInt(val, 10) || 0));
+      item.current = num;
+      saveState(`Đã cập nhật điểm ${item.label}: ${num}`);
+      renderScoreCards();
+    }
+
+    function updateOverallProgress() {
+      const total = state.dailyTasks.length;
+      const done = state.dailyTasks.filter(t => t.done).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const pctEl = document.getElementById('overall-pct');
+      const doneEl = document.getElementById('overall-done');
+      const totalEl = document.getElementById('overall-total');
+      const barEl = document.getElementById('overall-bar');
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (doneEl) doneEl.textContent = done;
+      if (totalEl) totalEl.textContent = total;
+      if (barEl) barEl.style.width = `${pct}%`;
+      const week1Label = document.getElementById('week1-progress-label');
+      if (week1Label) week1Label.textContent = `${pct}% (${done}/${total} ngày)`;
+    }
+
+    // =====================================================
+    // TAB SWITCHING
+    // =====================================================
+    function switchTab(tab) {
+      ['roadmap', 'errorlog', 'practice', 'vocab', 'listening'].forEach(t => {
+        const section = document.getElementById(`tab-${t}`);
+        if (section) section.classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (!btn) return;
+        if (t === tab) {
+          btn.classList.add('active');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+        } else {
+          btn.classList.remove('active');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+        }
+      });
+      if (tab === 'listening') {
+        if (listeningMode === 'part2') renderListeningPart2();
+        else renderListeningDictation();
+      }
+    }
+
+    // =====================================================
+    // TAB 1: DAILY TASKS & ROADMAP OVERVIEW
+    // =====================================================
+    function renderTodayMission() {
+      const todayTask = state.dailyTasks.find(t => t.isToday) || state.dailyTasks[0];
+      const banner = document.getElementById('today-mission-banner');
+      if (!banner || !todayTask) return;
+
+      banner.innerHTML = `
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold uppercase tracking-wider">
+              <span>Nhiệm vụ hôm nay</span>
+              <span>•</span>
+              <span>${todayTask.dayLabel}</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold leading-tight">
+              ${todayTask.title} trên ${todayTask.source}
+              <span class="text-teal-100 font-semibold text-base sm:text-lg">(${todayTask.duration})</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-teal-50/95">
+              <strong>Mẹo tránh đoán bừa:</strong> ${todayTask.tip}
+            </p>
+          </div>
+          <button onclick="toggleDailyTask('${todayTask.id}')" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm transition shadow-sm cursor-pointer ${todayTask.done ? 'bg-white text-teal-800 hover:bg-teal-50' : 'bg-slate-900 text-white hover:bg-slate-800'}">
+            <span>${todayTask.done ? '✅ Đã hoàn thành hôm nay' : 'Đánh dấu hoàn thành nhanh'}</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderDailyTasks() {
+      const container = document.getElementById('daily-tasks-list');
+      if (!container) return;
+
+      container.innerHTML = state.dailyTasks.map(t => {
+        const isListening = t.skill.includes('Listening');
+        const isReading = t.skill.includes('Reading');
+        const badgeClass = isListening
+          ? 'bg-sky-50 text-sky-700 border-sky-200'
+          : isReading
+            ? 'bg-teal-50 text-teal-700 border-teal-200'
+            : 'bg-amber-50 text-amber-700 border-amber-200';
+
+        return `
+          <div class="rounded-2xl border p-4 transition ${t.isToday ? 'border-teal-400 bg-teal-50/30 ring-1 ring-teal-400/40' : 'border-slate-200 bg-white'} ${t.done ? 'task-done opacity-85' : ''}">
+            <div class="flex items-start gap-3">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleDailyTask('${t.id}')" class="mt-1 w-5 h-5 rounded-md accent-teal-600 cursor-pointer shrink-0" />
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-extrabold ${t.isToday ? 'text-teal-700' : 'text-slate-700'}">${t.dayLabel}</span>
+                    ${t.isToday ? '<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold uppercase">Hôm nay</span>' : ''}
+                  </div>
+                  <span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${badgeClass}">${t.skill}</span>
+                </div>
+
+                <h4 class="task-title text-sm font-bold text-slate-900 leading-snug">${t.title}</h4>
+
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 font-medium mt-1.5">
+                  <span>⏱ ${t.duration}</span>
+                  <span>📚 Nguồn: <strong class="text-slate-700">${t.source}</strong></span>
+                </div>
+
+                <p class="mt-2 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 leading-relaxed">
+                  💡 <strong>Mẹo tránh đoán bừa:</strong> ${t.tip}
+                </p>
+
+                <div class="mt-2.5">
+                  <input type="text" value="${escapeHtml(t.result || '')}" onchange="updateDailyResult('${t.id}', this.value)" placeholder="Ghi nhanh kết quả (VD: 4/6, sai câu 2, 5)..." class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleDailyTask(taskId) {
+      const task = state.dailyTasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.done = !task.done;
+      saveState(task.done ? `Đã hoàn thành ${task.dayLabel}!` : `Đã bỏ đánh dấu ${task.dayLabel}`);
+      renderTodayMission();
+      renderDailyTasks();
+      updateOverallProgress();
+    }
+
+    function updateDailyResult(taskId, value) {
+      const task = state.dailyTasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.result = value;
+      saveState('Đã lưu kết quả ngày học!');
+    }
+
+    function renderRoadmapOverview() {
+      const body = document.getElementById('roadmap-overview-body');
+      const icon = document.getElementById('roadmap-toggle-icon');
+      if (!body || !icon) return;
+
+      body.classList.toggle('hidden', !state.roadmapExpanded);
+      icon.textContent = state.roadmapExpanded ? '−' : '+';
+
+      body.innerHTML = state.roadmapOverview.map(item => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-sm font-extrabold text-slate-900">${item.phase}</span>
+              <span class="text-[11px] font-semibold text-slate-500">${item.dates}</span>
+            </div>
+            <span class="inline-block px-2 py-0.5 rounded-md border text-[11px] font-bold mb-2 ${item.badgeClass}">${item.ratio}</span>
+            <p class="text-xs text-slate-600 leading-relaxed">${item.desc}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleRoadmapOverview() {
+      state.roadmapExpanded = !state.roadmapExpanded;
+      saveState();
+      renderRoadmapOverview();
+    }
+
+    // =====================================================
+    // TAB 2: ERROR LOG
+    // =====================================================
+    function upgradeExistingErrorLogs(showMsg = false) {
+      let updatedCount = 0;
+      (state.errorLogs || []).forEach(item => {
+        const qMatch = String(item.date || '').match(/Câu\s*(\d+)/i);
+        const qNum = qMatch ? qMatch[1] : '';
+        const needsFix =
+          String(item.trap || '').startsWith('Sai câu ') ||
+          String(item.trap || '').startsWith('Sai ngữ pháp / từ vựng') ||
+          String(item.fix || '').startsWith('Dịch nghĩa:') ||
+          String(item.fix || '').trim().length < 12;
+
+        if (needsFix) {
+          const analyzed = analyzeStudy4TrapAndFix(item.fix || '', qNum, '', '', item.skill || '');
+          item.trap = analyzed.trap;
+          if (!item.vocab || item.vocab.trim().length < 4) item.vocab = analyzed.vocab;
+          item.fix = analyzed.fix;
+          updatedCount++;
+        }
+      });
+
+      if (updatedCount > 0) {
+        saveState(showMsg ? `Đã phân tích lại ${updatedCount} lỗi cũ!` : false);
+      } else if (showMsg) {
+        showToast('Các lỗi sai đều đã được phân tích gọn gàng!');
+      }
+      renderErrorLogs();
+    }
+
+    function renderErrorLogs() {
+      const tbody = document.getElementById('error-table-body');
+      if (!tbody) return;
+      const filterEl = document.getElementById('err-filter-part');
+      const filterVal = filterEl ? filterEl.value : 'ALL';
+
+      const filtered = filterVal === 'ALL'
+        ? state.errorLogs
+        : state.errorLogs.filter(item => item.skill === filterVal);
+
+      const countEl = document.getElementById('err-count');
+      if (countEl) countEl.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">Chưa có lỗi sai nào phù hợp với bộ lọc hiện tại.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-4 font-semibold text-slate-700">${escapeHtml(item.date)}</td>
+          <td class="py-3 px-4">
+            <span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">${escapeHtml(item.skill)}</span>
+          </td>
+          <td class="py-3 px-4 text-slate-800">${escapeHtml(item.trap)}</td>
+          <td class="py-3 px-4 text-teal-700 font-medium">${escapeHtml(item.vocab)}</td>
+          <td class="py-3 px-4 text-slate-700">${escapeHtml(item.fix)}</td>
+          <td class="py-3 px-4 text-center">
+            <div class="flex items-center justify-center gap-1">
+              <button onclick="editErrorLog('${item.id}')" class="px-2 py-1 rounded-lg text-teal-600 hover:bg-teal-50 text-xs font-semibold transition cursor-pointer">Sửa</button>
+              <button onclick="deleteErrorLog('${item.id}')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addErrorEntry(e) {
+      e.preventDefault();
+      const entry = {
+        id: 'e_' + Date.now(),
+        date: document.getElementById('err-date').value.trim(),
+        skill: document.getElementById('err-skill').value,
+        trap: document.getElementById('err-trap').value.trim(),
+        vocab: document.getElementById('err-vocab').value.trim(),
+        fix: document.getElementById('err-fix').value.trim()
+      };
+      state.errorLogs.unshift(entry);
+      saveState('Đã thêm lỗi sai vào Error Log!');
+      renderErrorLogs();
+      document.getElementById('error-form').reset();
+    }
+
+    function editErrorLog(id) {
+      const item = (state.errorLogs || []).find(x => x.id === id);
+      if (!item) return;
+      const newTrap = prompt('Sửa Lỗi / Bẫy gặp phải:', item.trap || '');
+      if (newTrap === null) return;
+      const newVocab = prompt('Sửa Từ khóa / Cấu trúc cần nhớ:', item.vocab || '');
+      if (newVocab === null) return;
+      const newFix = prompt('Sửa Cách sửa:', item.fix || '');
+      if (newFix === null) return;
+
+      item.trap = newTrap.trim();
+      item.vocab = newVocab.trim();
+      item.fix = newFix.trim();
+      saveState('Đã cập nhật dòng lỗi sai!');
+      renderErrorLogs();
+    }
+
+    function deleteErrorLog(id) {
+      state.errorLogs = state.errorLogs.filter(x => x.id !== id);
+      saveState('Đã xóa dòng lỗi sai');
+      renderErrorLogs();
+    }
+
+    function exportErrorLogCSV() {
+      const headers = ['Ngày/Đề', 'Kỹ năng/Part', 'Lỗi/Bẫy gặp phải', 'Từ đồng nghĩa/Cấu trúc cần nhớ', 'Cách sửa'];
+      const rows = state.errorLogs.map(r => [r.date, r.skill, r.trap, r.vocab, r.fix]);
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'TOEIC_Error_Log_NgocThanh.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất file CSV (UTF-8)');
+    }
+
+    // Error Drill Practice Panel
+    function toggleErrorDrill() {
+      const panel = document.getElementById('error-drill-panel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        renderErrorDrill();
+      }
+    }
+
+    function renderErrorDrill() {
+      const body = document.getElementById('error-drill-body');
+      const weakest = document.getElementById('error-drill-weakest');
+      if (!body || !weakest) return;
+      const logs = state.errorLogs || [];
+      if (logs.length === 0) {
+        weakest.textContent = 'Chưa có lỗi sai nào trong Sổ lỗi sai.';
+        body.innerHTML = `<p class="text-sm text-slate-500">Hãy thêm hoặc nhập lỗi sai từ STUDY4 trước khi luyện tập nhé.</p>`;
+        return;
+      }
+      const counts = {};
+      logs.forEach(l => { counts[l.skill] = (counts[l.skill] || 0) + 1; });
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      weakest.textContent = `Phần bạn hay sai nhất: ${sorted.map(([k, v]) => `${k} (${v} lỗi)`).join(' • ')}`;
+      body.innerHTML = sorted.slice(0, 3).map(([skill, count]) => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-bold text-slate-900">${escapeHtml(skill)}</div>
+            <div class="text-xs text-slate-500">Đang có ${count} lỗi cần rà soát kỹ bẫy.</div>
+          </div>
+          <button type="button" onclick="document.getElementById('err-filter-part').value='${escapeHtml(skill)}'; renderErrorLogs(); toggleErrorDrill();" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+            Lọc xem lỗi
+          </button>
+        </div>
+      `).join('');
+    }
+
+    // =====================================================
+    // TAB 3: PRACTICE SCRATCHPAD & TIMER
+    // =====================================================
+    let timerSeconds = 45;
+    let timerDefault = 45;
+    let timerInterval = null;
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function setTimerPreset(seconds, label) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = seconds;
+      timerDefault = seconds;
+      document.getElementById('timer-display').textContent = formatTime(timerSeconds);
+      document.getElementById('timer-status').textContent = label;
+      document.getElementById('timer-toggle-btn').textContent = 'Bắt đầu';
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('timer-toggle-btn');
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = 'Tiếp tục';
+        document.getElementById('timer-status').textContent = 'Đang tạm dừng';
+        return;
+      }
+      if (timerSeconds <= 0) timerSeconds = timerDefault;
+      btn.textContent = 'Tạm dừng';
+      document.getElementById('timer-status').textContent = 'Đang đếm ngược...';
+      timerInterval = setInterval(() => {
+        timerSeconds--;
+        document.getElementById('timer-display').textContent = formatTime(Math.max(0, timerSeconds));
+        if (timerSeconds <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          btn.textContent = 'Bắt đầu';
+          document.getElementById('timer-status').textContent = '⏰ Hết giờ!';
+          showToast('⏰ Đã hết thời gian luyện tập!');
+        }
+      }, 1000);
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = timerDefault;
+      document.getElementById('timer-display').textContent = formatTime(timerSeconds);
+      document.getElementById('timer-status').textContent = 'Sẵn sàng';
+      document.getElementById('timer-toggle-btn').textContent = 'Bắt đầu';
+    }
+
+    function updateWordCount() {
+      const ta = document.getElementById('practice-textarea');
+      if (!ta) return;
+      const text = ta.value;
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const wc = document.getElementById('word-count');
+      const cc = document.getElementById('char-count');
+      if (wc) wc.textContent = words;
+      if (cc) cc.textContent = text.length;
+    }
+
+    function onPracticeInput() {
+      state.practiceText = document.getElementById('practice-textarea').value;
+      updateWordCount();
+      saveState();
+    }
+
+    function savePracticeNote() {
+      state.practiceNote = document.getElementById('practice-note').value;
+      saveState();
+    }
+
+    function copyPracticeText() {
+      const text = document.getElementById('practice-textarea').value;
+      if (!text.trim()) return showToast('Chưa có nội dung để sao chép');
+      const note = document.getElementById('practice-note').value.trim();
+      const full = note ? `[${note}]\n\n${text}` : text;
+      const ta = document.createElement('textarea');
+      ta.value = full;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Đã sao chép bài làm! Dán vào chat để mình chấm nhé');
+    }
+
+    function clearPracticeText() {
+      document.getElementById('practice-textarea').value = '';
+      state.practiceText = '';
+      updateWordCount();
+      saveState('Đã xóa nội dung nháp');
+    }
+
+    // =====================================================
+    // TAB 4: VOCABULARY & PARAPHRASE
+    // =====================================================
+    function setVocabViewMode(mode) {
+      vocabViewMode = mode;
+      ['table', 'flashcard', 'quiz', 'typing'].forEach(m => {
+        const btn = document.getElementById(`vocab-mode-${m}`);
+        const wrap = document.getElementById(`vocab-${m}-wrapper`);
+        if (btn) {
+          btn.className = m === mode
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        }
+        if (wrap) wrap.classList.toggle('hidden', m !== mode);
+      });
+      if (mode === 'quiz') nextVocabQuizQuestion();
+      else if (mode === 'typing') nextVocabTypingQuestion();
+      else renderVocab();
+    }
+
+    function getFilteredVocab() {
+      const search = (document.getElementById('vocab-search')?.value || '').trim().toLowerCase();
+      const partFilter = document.getElementById('vocab-filter-part')?.value || 'ALL';
+      const statusFilter = document.getElementById('vocab-filter-status')?.value || 'ALL';
+      return (state.vocabList || []).filter(item => {
+        if (partFilter !== 'ALL' && item.part !== partFilter) return false;
+        if (statusFilter === 'MASTERED' && !item.mastered) return false;
+        if (statusFilter === 'LEARNING' && item.mastered) return false;
+        if (search) {
+          const hay = `${item.word} ${item.meaning} ${item.paraphrase} ${item.example}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderVocab() {
+      const all = state.vocabList || [];
+      const masteredCount = all.filter(v => v.mastered).length;
+      const learningCount = all.length - masteredCount;
+      const masteryPct = all.length ? Math.round((masteredCount / all.length) * 100) : 0;
+
+      const statTotal = document.getElementById('vocab-stat-total');
+      const statLearning = document.getElementById('vocab-stat-learning');
+      const statMastered = document.getElementById('vocab-stat-mastered');
+      const masteryPctEl = document.getElementById('vocab-mastery-pct');
+      const masteryBarEl = document.getElementById('vocab-mastery-bar');
+      if (statTotal) statTotal.textContent = all.length;
+      if (statLearning) statLearning.textContent = learningCount;
+      if (statMastered) statMastered.textContent = masteredCount;
+      if (masteryPctEl) masteryPctEl.textContent = `${masteryPct}%`;
+      if (masteryBarEl) masteryBarEl.style.width = `${masteryPct}%`;
+
+      const filtered = getFilteredVocab();
+
+      // Table View
+      const tbody = document.getElementById('vocab-table-body');
+      if (tbody) {
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-sm">Không tìm thấy từ vựng nào phù hợp.</td></tr>`;
+        } else {
+          tbody.innerHTML = filtered.map(v => {
+            const lvl = v.mastered ? 5 : (v.correctCount || 0);
+            return `
+              <tr class="hover:bg-slate-50 transition ${v.mastered ? 'bg-emerald-50/30' : ''}">
+                <td class="py-3 px-4">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-slate-900">${escapeHtml(v.word)}</span>
+                    <button type="button" onclick="speakWord('${escapeHtml(v.word).replace(/'/g, "\\'")}')" title="Nghe phát âm" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-700 text-xs flex items-center justify-center cursor-pointer shrink-0">🔊</button>
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold uppercase">${escapeHtml(v.pos)}</span>
+                    <span class="text-[10px] font-bold ${v.mastered ? 'text-emerald-700' : 'text-amber-600'}">Cấp ${lvl}/5</span>
+                  </div>
+                </td>
+                <td class="py-3 px-4">
+                  <span class="inline-block px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold">${escapeHtml(v.part)}</span>
+                </td>
+                <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(v.meaning)}</td>
+                <td class="py-3 px-4 text-teal-700 font-medium">${escapeHtml(v.paraphrase || '—')}</td>
+                <td class="py-3 px-4 text-xs text-slate-600 italic">${escapeHtml(v.example || '—')}</td>
+                <td class="py-3 px-4 text-center">
+                  <button type="button" onclick="toggleVocabMastered('${v.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${v.mastered ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">
+                    ${v.mastered ? '✓ Đã thuộc' : 'Cần ôn lại'}
+                  </button>
+                </td>
+                <td class="py-3 px-4 text-center">
+                  <div class="flex items-center justify-center gap-1">
+                    <button type="button" onclick="editVocabEntry('${v.id}')" class="px-2 py-1 rounded-lg text-teal-600 hover:bg-teal-50 text-xs font-semibold transition cursor-pointer">Sửa</button>
+                    <button type="button" onclick="deleteVocab('${v.id}')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      // Flashcard View
+      const cardWrap = document.getElementById('vocab-flashcard-wrapper');
+      if (cardWrap) {
+        if (filtered.length === 0) {
+          cardWrap.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 py-10 text-center text-slate-400 text-sm">Không tìm thấy flashcard nào phù hợp.</div>`;
+        } else {
+          cardWrap.innerHTML = filtered.map(v => {
+            const isRevealed = revealedVocabIds.has(v.id);
+            const lvl = v.mastered ? 5 : (v.correctCount || 0);
+            return `
+              <div class="rounded-2xl border p-5 flex flex-col justify-between transition shadow-xs ${v.mastered ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-white'}">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-3">
+                    <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-bold">${escapeHtml(v.part)}</span>
+                    <span class="px-2 py-0.5 rounded-md ${v.mastered ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-50 text-amber-700'} text-[11px] font-bold">Cấp ${lvl}/5</span>
+                  </div>
+                  <div class="text-center py-4">
+                    <div class="flex items-center justify-center gap-2">
+                      <div class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(v.word)}</div>
+                      <button type="button" onclick="speakWord('${escapeHtml(v.word).replace(/'/g, "\\'")}')" title="Nghe phát âm" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-teal-100 text-slate-600 hover:text-teal-700 flex items-center justify-center text-sm cursor-pointer shrink-0">🔊</button>
+                    </div>
+                    ${v.paraphrase ? `<div class="text-xs text-teal-700 font-medium mt-1">≈ ${escapeHtml(v.paraphrase)}</div>` : ''}
+                  </div>
+                  <div onclick="toggleRevealVocab('${v.id}')" class="mt-2 p-3.5 rounded-xl border cursor-pointer transition text-center ${isRevealed ? 'bg-slate-50 border-slate-200' : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'}">
+                    ${isRevealed ? `
+                      <div class="text-sm font-bold text-slate-900">${escapeHtml(v.meaning)}</div>
+                      ${v.example ? `<div class="text-xs text-slate-600 italic mt-1.5">"${escapeHtml(v.example)}"</div>` : ''}
+                      <div class="text-[10px] text-slate-400 mt-2 uppercase font-semibold">Bấm để che nghĩa lại</div>
+                    ` : `
+                      <div class="text-xs font-bold tracking-wide uppercase">👁️ Bấm để hiện nghĩa &amp; ví dụ</div>
+                    `}
+                  </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <button type="button" onclick="toggleVocabMastered('${v.id}')" class="flex-1 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${v.mastered ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">
+                    ${v.mastered ? '✓ Đã thuộc' : 'Đánh dấu đã thuộc'}
+                  </button>
+                  <button type="button" onclick="deleteVocab('${v.id}')" class="px-3 py-1.5 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">
+                    Xóa
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function openStudy4ImportModal() {
+      const modal = document.getElementById('study4-import-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
     function toggleVocabMastered(id) {
       const item = (state.vocabList || []).find(v => v.id === id);
       if (!item) return;
