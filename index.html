@@ -132,6 +132,9 @@
       <button type="button" id="tab-btn-vocab" onclick="switchTab('vocab')" class="tab-btn flex-1 min-w-[140px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
         📚 Từ mới (Vocab)
       </button>
+      <button type="button" id="tab-btn-listening" onclick="switchTab('listening')" class="tab-btn flex-1 min-w-[140px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+        🎧 Tập nghe
+      </button>
     </nav>
 
     <!-- ================= TAB 1: DAILY TASKS & ROADMAP ================= -->
@@ -494,6 +497,41 @@
 
       <!-- Vocab Typing Test View -->
       <div id="vocab-typing-wrapper" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-2xl mx-auto w-full space-y-5">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ================= TAB 5: LISTENING PRACTICE ================= -->
+    <section id="tab-listening" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">🎧 Luyện nghe TOEIC (TTS giọng Anh–Mỹ)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Chạy trực tiếp trên máy tính &amp; Safari iPhone. Chọn chế độ và tốc độ phù hợp để rèn tai mỗi ngày.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button type="button" id="listen-mode-part2" onclick="setListeningMode('part2')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer">
+              Part 2 (Hỏi – Đáp)
+            </button>
+            <button type="button" id="listen-mode-dictation" onclick="setListeningMode('dictation')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              Chép chính tả
+            </button>
+          </div>
+          <select id="listen-speed" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="0.8">0.8x (Chậm)</option>
+            <option value="1.0" selected>1.0x (Chuẩn)</option>
+            <option value="1.15">1.15x (Nhanh)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Part 2 Audio Quiz Card -->
+      <div id="listen-part2-card" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-2xl mx-auto w-full space-y-5">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Dictation Card -->
+      <div id="listen-dictation-card" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-2xl mx-auto w-full space-y-5">
         <!-- Rendered by JS -->
       </div>
     </section>
@@ -1025,7 +1063,7 @@
     // TAB SWITCHING
     // =====================================================
     function switchTab(tab) {
-      ['roadmap', 'errorlog', 'practice', 'vocab'].forEach(t => {
+      ['roadmap', 'errorlog', 'practice', 'vocab', 'listening'].forEach(t => {
         const section = document.getElementById(`tab-${t}`);
         if (section) section.classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`tab-btn-${t}`);
@@ -1038,237 +1076,9 @@
           btn.classList.add('text-slate-600', 'hover:bg-slate-100');
         }
       });
-    }
-
-    // =====================================================
-    // TAB 1: DAILY TASKS & ROADMAP OVERVIEW
-    // =====================================================
-    function renderTodayMission() {
-      const todayTask = state.dailyTasks.find(t => t.isToday) || state.dailyTasks[0];
-      const banner = document.getElementById('today-mission-banner');
-      if (!banner || !todayTask) return;
-
-      banner.innerHTML = `
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="space-y-1.5">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold uppercase tracking-wider">
-              <span>Nhiệm vụ hôm nay</span>
-              <span>•</span>
-              <span>${todayTask.dayLabel}</span>
-            </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold leading-tight">
-              ${todayTask.title} trên ${todayTask.source}
-              <span class="text-teal-100 font-semibold text-base sm:text-lg">(${todayTask.duration})</span>
-            </h2>
-            <p class="text-xs sm:text-sm text-teal-50/95">
-              <strong>Mẹo tránh đoán bừa:</strong> ${todayTask.tip}
-            </p>
-          </div>
-          <button onclick="toggleDailyTask('${todayTask.id}')" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm transition shadow-sm cursor-pointer ${todayTask.done ? 'bg-white text-teal-800 hover:bg-teal-50' : 'bg-slate-900 text-white hover:bg-slate-800'}">
-            <span>${todayTask.done ? '✅ Đã hoàn thành hôm nay' : 'Đánh dấu hoàn thành nhanh'}</span>
-          </button>
-        </div>
-      `;
-    }
-
-    function renderDailyTasks() {
-      const container = document.getElementById('daily-tasks-list');
-      if (!container) return;
-
-      container.innerHTML = state.dailyTasks.map(t => {
-        const isListening = t.skill.includes('Listening');
-        const isReading = t.skill.includes('Reading');
-        const badgeClass = isListening
-          ? 'bg-sky-50 text-sky-700 border-sky-200'
-          : isReading
-            ? 'bg-teal-50 text-teal-700 border-teal-200'
-            : 'bg-amber-50 text-amber-700 border-amber-200';
-
-        return `
-          <div class="rounded-2xl border p-4 transition ${t.isToday ? 'border-teal-400 bg-teal-50/30 ring-1 ring-teal-400/40' : 'border-slate-200 bg-white'} ${t.done ? 'task-done opacity-85' : ''}">
-            <div class="flex items-start gap-3">
-              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleDailyTask('${t.id}')" class="mt-1 w-5 h-5 rounded-md accent-teal-600 cursor-pointer shrink-0" />
-              <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-xs font-extrabold ${t.isToday ? 'text-teal-700' : 'text-slate-700'}">${t.dayLabel}</span>
-                    ${t.isToday ? '<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold uppercase">Hôm nay</span>' : ''}
-                  </div>
-                  <span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${badgeClass}">${t.skill}</span>
-                </div>
-
-                <h4 class="task-title text-sm font-bold text-slate-900 leading-snug">${t.title}</h4>
-
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 font-medium mt-1.5">
-                  <span>⏱ ${t.duration}</span>
-                  <span>📚 Nguồn: <strong class="text-slate-700">${t.source}</strong></span>
-                </div>
-
-                <p class="mt-2 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 leading-relaxed">
-                  💡 <strong>Mẹo tránh đoán bừa:</strong> ${t.tip}
-                </p>
-
-                <div class="mt-2.5">
-                  <input type="text" value="${escapeHtml(t.result || '')}" onchange="updateDailyResult('${t.id}', this.value)" placeholder="Ghi nhanh kết quả (VD: 4/6, sai câu 2, 5)..." class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500" />
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function toggleDailyTask(taskId) {
-      const task = state.dailyTasks.find(t => t.id === taskId);
-      if (!task) return;
-      task.done = !task.done;
-      saveState(task.done ? `Đã hoàn thành ${task.dayLabel}!` : `Đã bỏ đánh dấu ${task.dayLabel}`);
-      renderTodayMission();
-      renderDailyTasks();
-      updateOverallProgress();
-    }
-
-    function updateDailyResult(taskId, value) {
-      const task = state.dailyTasks.find(t => t.id === taskId);
-      if (!task) return;
-      task.result = value;
-      saveState('Đã lưu kết quả ngày học!');
-    }
-
-    function renderRoadmapOverview() {
-      const body = document.getElementById('roadmap-overview-body');
-      const icon = document.getElementById('roadmap-toggle-icon');
-      if (!body || !icon) return;
-
-      body.classList.toggle('hidden', !state.roadmapExpanded);
-      icon.textContent = state.roadmapExpanded ? '−' : '+';
-
-      body.innerHTML = state.roadmapOverview.map(item => `
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <span class="text-sm font-extrabold text-slate-900">${item.phase}</span>
-              <span class="text-[11px] font-semibold text-slate-500">${item.dates}</span>
-            </div>
-            <span class="inline-block px-2 py-0.5 rounded-md border text-[11px] font-bold mb-2 ${item.badgeClass}">${item.ratio}</span>
-            <p class="text-xs text-slate-600 leading-relaxed">${item.desc}</p>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function toggleRoadmapOverview() {
-      state.roadmapExpanded = !state.roadmapExpanded;
-      saveState();
-      renderRoadmapOverview();
-    }
-
-    // =====================================================
-    // TAB 2: ERROR LOG
-    // =====================================================
-    function renderErrorLogs() {
-      const tbody = document.getElementById('error-table-body');
-      const filterEl = document.getElementById('err-filter-part');
-      const filterVal = filterEl ? filterEl.value : 'ALL';
-
-      const filtered = filterVal === 'ALL'
-        ? state.errorLogs
-        : state.errorLogs.filter(item => item.skill === filterVal);
-
-      document.getElementById('err-count').textContent = filtered.length;
-
-      if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">Chưa có lỗi sai nào phù hợp với bộ lọc hiện tại.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(item => `
-        <tr class="hover:bg-slate-50 transition">
-          <td class="py-3 px-4 font-semibold text-slate-700">${escapeHtml(item.date)}</td>
-          <td class="py-3 px-4">
-            <span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">${escapeHtml(item.skill)}</span>
-          </td>
-          <td class="py-3 px-4 text-slate-800">${escapeHtml(item.trap)}</td>
-          <td class="py-3 px-4 text-teal-700 font-medium">${escapeHtml(item.vocab)}</td>
-          <td class="py-3 px-4 text-slate-700">${escapeHtml(item.fix)}</td>
-          <td class="py-3 px-4 text-center">
-            <div class="flex items-center justify-center gap-1">
-              <button onclick="editErrorLog('${item.id}')" class="px-2 py-1 rounded-lg text-teal-600 hover:bg-teal-50 text-xs font-semibold transition cursor-pointer">Sửa</button>
-              <button onclick="deleteErrorLog('${item.id}')" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">Xóa</button>
-            </div>
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    function addErrorEntry(e) {
-      e.preventDefault();
-      const entry = {
-        id: 'e_' + Date.now(),
-        date: document.getElementById('err-date').value.trim(),
-        skill: document.getElementById('err-skill').value,
-        trap: document.getElementById('err-trap').value.trim(),
-        vocab: document.getElementById('err-vocab').value.trim(),
-        fix: document.getElementById('err-fix').value.trim()
-      };
-      state.errorLogs.unshift(entry);
-      saveState('Đã thêm lỗi sai vào Error Log!');
-      renderErrorLogs();
-      document.getElementById('error-form').reset();
-    }
-
-    function deleteErrorLog(id) {
-      state.errorLogs = state.errorLogs.filter(x => x.id !== id);
-      saveState('Đã xóa dòng lỗi sai');
-      renderErrorLogs();
-    }
-
-    function editErrorLog(id) {
-      const item = (state.errorLogs || []).find(x => x.id === id);
-      if (!item) return;
-      const newTrap = prompt('Sửa Lỗi / Bẫy gặp phải:', item.trap || '');
-      if (newTrap === null) return;
-      const newVocab = prompt('Sửa Từ khóa / Cấu trúc cần nhớ:', item.vocab || '');
-      if (newVocab === null) return;
-      const newFix = prompt('Sửa Cách sửa ngắn gọn:', item.fix || '');
-      if (newFix === null) return;
-      item.trap = newTrap.trim() || item.trap;
-      item.vocab = newVocab.trim();
-      item.fix = newFix.trim() || item.fix;
-      saveState('Đã cập nhật dòng lỗi sai!');
-      renderErrorLogs();
-    }
-
-    function upgradeExistingErrorLogs(showMsg = false) {
-      let updated = 0;
-      (state.errorLogs || []).forEach(item => {
-        const trapStr = String(item.trap || '').trim();
-        const vocabStr = String(item.vocab || '').trim();
-        const fixStr = String(item.fix || '').trim();
-        const mDate = String(item.date || '').match(/Câu\s*(\d+)\s*\(Chọn\s*([A-D?])\s*\/\s*Đúng\s*([A-D?])\)/i);
-        const qNum = mDate ? mDate[1] : '?';
-        const userChoice = mDate ? mDate[2] : '?';
-        const correctChoice = mDate ? mDate[3] : '?';
-
-        const isKnownStudy4Q = ['125', '126', '127', '128', '129', '130'].includes(qNum);
-        const isGenericTrap = /^Sai câu \d+:/i.test(trapStr) || /^Sai ngữ pháp \/ từ vựng theo ngữ cảnh/i.test(trapStr);
-        const isMessyFix = fixStr.includes('Dịch nghĩa:') || fixStr.length < 15 || !vocabStr;
-
-        if (isKnownStudy4Q || isGenericTrap || isMessyFix) {
-          const analyzed = analyzeStudy4TrapAndFix(fixStr || trapStr, qNum, userChoice, correctChoice, item.skill);
-          item.trap = analyzed.trap;
-          if (!vocabStr || isKnownStudy4Q) {
-            item.vocab = analyzed.vocab;
-          }
-          item.fix = analyzed.fix;
-          updated++;
-        }
-      });
-      if (updated > 0) {
-        saveState(showMsg ? `Đã làm gọn lại ${updated} lỗi sai theo mẫu mới!` : false);
-        renderErrorLogs();
-      } else if (showMsg) {
-        showToast('Tất cả lỗi sai đã gọn đẹp rồi!');
+      if (tab === 'listening') {
+        if (listeningMode === 'part2') renderListeningPart2();
+        else renderListeningDictation();
       }
     }
 
@@ -2326,14 +2136,289 @@
     }
 
     // =====================================================
-    // STUDY4 HTML IMPORT (CLIENT-SIDE DOMParser)
+    // TAB 5: LISTENING PRACTICE (PART 2 + DICTATION)
     // =====================================================
-    let study4ParsedData = null;
+    const LISTENING_PART2_BANK = [
+      {
+        q: "Didn't Mr. Sato already approve the travel budget?",
+        options: [
+          "Yes, the train ticket is very cheap.",
+          "He's waiting for the final receipts from accounting.",
+          "The meeting room is on the third floor."
+        ],
+        answer: 1,
+        explanation: "Part 2 thường trả lời gián tiếp bằng lý do/trạng thái liên quan thay vì nói Yes/No thẳng."
+      },
+      {
+        q: "Where can I leave the signed safety briefing forms?",
+        options: [
+          "At the reception desk before five.",
+          "No, we haven't met yet.",
+          "It was shipped last Thursday."
+        ],
+        answer: 0,
+        explanation: "Câu hỏi 'Where' cần đáp án chỉ địa điểm ('At the reception desk')."
+      },
+      {
+        q: "When is the quarterly budget review scheduled?",
+        options: [
+          "In the main conference room.",
+          "Next Tuesday at ten A.M.",
+          "Yes, I reviewed it last night."
+        ],
+        answer: 1,
+        explanation: "Câu hỏi 'When' cần đáp án chỉ thời gian ('Next Tuesday at ten A.M.')."
+      },
+      {
+        q: "Have you had a chance to review the updated safety manual?",
+        options: [
+          "Yes, I usually drive safely to work.",
+          "No, I went to the park yesterday.",
+          "It's been a very busy morning for our team."
+        ],
+        answer: 2,
+        explanation: "A bẫy lặp từ 'safety/safely'. C trả lời gián tiếp hợp lý (sáng nay bận nên chưa kịp xem)."
+      },
+      {
+        q: "Who is responsible for ordering the new laptops?",
+        options: [
+          "Ms. Chen from the IT department.",
+          "About twelve hundred dollars each.",
+          "Yes, on the second floor."
+        ],
+        answer: 0,
+        explanation: "Câu hỏi 'Who' cần đáp án chỉ người hoặc bộ phận phụ trách ('Ms. Chen from the IT department')."
+      },
+      {
+        q: "Should we order more printer paper before the conference starts?",
+        options: [
+          "I just checked the supply closet and we have plenty.",
+          "The printer is manufactured in Japan.",
+          "Yes, I ordered a sandwich for lunch."
+        ],
+        answer: 0,
+        explanation: "Đáp án A trả lời gián tiếp tự nhiên: đã kiểm tra tủ vật tư và vẫn còn rất nhiều."
+      }
+    ];
 
-    function openStudy4ImportModal() {
-      const modal = document.getElementById('study4-import-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+    const LISTENING_DICTATION_BANK = [
+      "The meeting has been postponed until Monday morning.",
+      "Please submit your expense report by Friday afternoon.",
+      "Some shopping carts are lined up near the entrance.",
+      "Our team is currently reviewing the updated safety manual.",
+      "Travel expenses will be reimbursed within ten business days.",
+      "A technician is adjusting an instrument at the workstation."
+    ];
+
+    let listeningMode = 'part2';
+    let listenP2Index = 0;
+    let listenP2Answered = false;
+    let listenDictIndex = 0;
+    let listenDictAnswered = false;
+
+    function getListeningRate() {
+      const el = document.getElementById('listen-speed');
+      return el ? parseFloat(el.value) || 1.0 : 1.0;
+    }
+
+    function speakListeningText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Trình duyệt này chưa hỗ trợ đọc audio');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(String(text || '').trim());
+      utter.lang = 'en-US';
+      utter.rate = getListeningRate();
+      window.speechSynthesis.speak(utter);
+    }
+
+    function playListeningPart2Full() {
+      const item = LISTENING_PART2_BANK[listenP2Index % LISTENING_PART2_BANK.length];
+      if (!('speechSynthesis' in window)) {
+        showToast('Trình duyệt này chưa hỗ trợ đọc audio');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const rate = getListeningRate();
+      const parts = [
+        item.q,
+        `A. ${item.options[0]}`,
+        `B. ${item.options[1]}`,
+        `C. ${item.options[2]}`
+      ];
+      parts.forEach(txt => {
+        const u = new SpeechSynthesisUtterance(txt);
+        u.lang = 'en-US';
+        u.rate = rate;
+        window.speechSynthesis.speak(u);
+      });
+    }
+
+    function setListeningMode(mode) {
+      listeningMode = mode;
+      const p2Btn = document.getElementById('listen-mode-part2');
+      const dBtn = document.getElementById('listen-mode-dictation');
+      const p2Card = document.getElementById('listen-part2-card');
+      const dCard = document.getElementById('listen-dictation-card');
+      if (p2Btn && dBtn) {
+        p2Btn.className = mode === 'part2'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        dBtn.className = mode === 'dictation'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+      if (p2Card) p2Card.classList.toggle('hidden', mode !== 'part2');
+      if (dCard) dCard.classList.toggle('hidden', mode !== 'dictation');
+      if (mode === 'part2') renderListeningPart2();
+      else renderListeningDictation();
+    }
+
+    function renderListeningPart2() {
+      const card = document.getElementById('listen-part2-card');
+      if (!card) return;
+      const item = LISTENING_PART2_BANK[listenP2Index % LISTENING_PART2_BANK.length];
+      listenP2Answered = false;
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <span class="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold">Listening • Part 2</span>
+          <span class="text-xs font-semibold text-slate-500">Câu ${listenP2Index + 1} / ${LISTENING_PART2_BANK.length}</span>
+        </div>
+
+        <div class="text-center py-4 space-y-3">
+          <p class="text-xs font-semibold text-slate-500">Bấm nghe câu hỏi và 3 đáp án (A/B/C), sau đó chọn đáp án đúng:</p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" onclick="playListeningPart2Full()" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+              🔊 Nghe trọn câu (Q + A/B/C)
+            </button>
+            <button type="button" onclick="speakListeningText(LISTENING_PART2_BANK[${listenP2Index % LISTENING_PART2_BANK.length}].q)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer">
+              Nghe lại câu hỏi
+            </button>
+          </div>
+          <p id="lp2-transcript" class="hidden text-sm font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 mt-2">
+            "${escapeHtml(item.q)}"
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5">
+          ${item.options.map((opt, idx) => `
+            <button type="button" data-lp2-opt="${idx}" onclick="answerListeningPart2(${idx})" class="lp2-opt-btn w-full text-left px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-400 text-sm font-semibold text-slate-800 transition cursor-pointer">
+              <span class="inline-flex w-6 h-6 rounded-full bg-white border border-slate-300 text-xs font-bold items-center justify-center mr-2.5">${String.fromCharCode(65 + idx)}</span>
+              <span class="lp2-opt-text text-slate-400 italic">(Bấm nghe để chọn — hiện chữ sau khi trả lời)</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div id="lp2-feedback" class="hidden rounded-xl p-3.5 text-sm font-medium"></div>
+
+        <div class="flex justify-end pt-1">
+          <button type="button" onclick="nextListeningPart2()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition cursor-pointer">
+            Câu tiếp theo →
+          </button>
+        </div>
+      `;
+    }
+
+    function answerListeningPart2(selectedIdx) {
+      if (listenP2Answered) return;
+      listenP2Answered = true;
+      const item = LISTENING_PART2_BANK[listenP2Index % LISTENING_PART2_BANK.length];
+      const isCorrect = selectedIdx === item.answer;
+
+      document.getElementById('lp2-transcript')?.classList.remove('hidden');
+      document.querySelectorAll('.lp2-opt-btn').forEach((btn, i) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:bg-teal-50', 'hover:border-teal-400');
+        const txt = btn.querySelector('.lp2-opt-text');
+        if (txt) {
+          txt.textContent = item.options[i];
+          txt.className = 'lp2-opt-text';
+        }
+        if (i === item.answer) {
+          btn.className = 'lp2-opt-btn w-full text-left px-4 py-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm font-bold text-emerald-900';
+        } else if (i === selectedIdx && !isCorrect) {
+          btn.className = 'lp2-opt-btn w-full text-left px-4 py-3 rounded-xl border-2 border-rose-400 bg-rose-50 text-sm font-semibold text-rose-800';
+        } else {
+          btn.classList.add('opacity-60');
+        }
+      });
+
+      const fb = document.getElementById('lp2-feedback');
+      if (fb) {
+        fb.className = `rounded-xl p-3.5 text-sm font-medium border ${isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`;
+        fb.innerHTML = `${isCorrect ? '✅ <strong>Chính xác!</strong>' : '❌ <strong>Chưa đúng!</strong>'} ${escapeHtml(item.explanation)}`;
+      }
+    }
+
+    function nextListeningPart2() {
+      listenP2Index = (listenP2Index + 1) % LISTENING_PART2_BANK.length;
+      renderListeningPart2();
+    }
+
+    function renderListeningDictation() {
+      const card = document.getElementById('listen-dictation-card');
+      if (!card) return;
+      const sentence = LISTENING_DICTATION_BANK[listenDictIndex % LISTENING_DICTATION_BANK.length];
+      listenDictAnswered = false;
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <span class="px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold">Chép chính tả (Dictation)</span>
+          <span class="text-xs font-semibold text-slate-500">Câu ${listenDictIndex + 1} / ${LISTENING_DICTATION_BANK.length}</span>
+        </div>
+
+        <div class="text-center py-3 space-y-3">
+          <p class="text-xs font-semibold text-slate-500">Nghe kỹ câu tiếng Anh rồi gõ lại chính xác những gì bạn nghe được:</p>
+          <button type="button" onclick="speakListeningText(LISTENING_DICTATION_BANK[${listenDictIndex % LISTENING_DICTATION_BANK.length}])" class="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+            🔊 Nghe câu tiếng Anh
+          </button>
+        </div>
+
+        <form onsubmit="checkListeningDictation(event)" class="space-y-3">
+          <textarea id="ld-input" rows="3" placeholder="Gõ lại câu bạn nghe được tại đây..." class="w-full p-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition cursor-pointer">
+              Kiểm tra
+            </button>
+            <button type="button" onclick="nextListeningDictation()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition cursor-pointer">
+              Câu tiếp theo →
+            </button>
+          </div>
+        </form>
+
+        <div id="ld-feedback" class="hidden rounded-xl p-4 text-sm space-y-1.5"></div>
+      `;
+    }
+
+    function checkListeningDictation(e) {
+      e.preventDefault();
+      const inputEl = document.getElementById('ld-input');
+      const userRaw = (inputEl?.value || '').trim();
+      if (!userRaw) return showToast('Bạn hãy gõ câu nghe được trước khi kiểm tra nhé');
+      const target = LISTENING_DICTATION_BANK[listenDictIndex % LISTENING_DICTATION_BANK.length];
+      const norm = s => s.toLowerCase().replace(/[.,!?;:"']/g, '').trim().split(/\s+/).filter(Boolean);
+      const uWords = norm(userRaw);
+      const tWords = norm(target);
+      let matches = 0;
+      tWords.forEach((w, i) => {
+        if (uWords[i] === w) matches++;
+      });
+      const pct = Math.round((matches / tWords.length) * 100);
+      const fb = document.getElementById('ld-feedback');
+      if (fb) {
+        fb.className = `rounded-xl p-4 text-sm border space-y-1.5 ${pct >= 80 ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`;
+        fb.innerHTML = `
+          <div class="font-extrabold">Độ chính xác: ${pct}% (${matches}/${tWords.length} từ khớp vị trí)</div>
+          <div><strong>Câu gốc:</strong> ${escapeHtml(target)}</div>
+        `;
+      }
+    }
+
+    function nextListeningDictation() {
+      listenDictIndex = (listenDictIndex + 1) % LISTENING_DICTATION_BANK.length;
+      renderListeningDictation();
     }
 
     function closeStudy4ImportModal() {
