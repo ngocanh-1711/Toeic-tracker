@@ -360,6 +360,24 @@
               Part 3 (Opinion Essay)
             </button>
           </div>
+          <!-- Writing Part 1 Picture Prompt Box -->
+          <div id="wp1-prompt-box" class="hidden mb-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3.5">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <div id="wp1-svg-container" class="w-full sm:w-56 h-36 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0"></div>
+              <div class="flex-1 space-y-2 text-center sm:text-left">
+                <div class="flex flex-wrap items-center justify-center sm:justify-between gap-2">
+                  <span id="wp1-label" class="text-xs font-extrabold text-sky-800 uppercase tracking-wider">Tranh 1 / 5</span>
+                  <button type="button" onclick="nextWritingPart1Prompt()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-300 text-sky-700 text-xs font-bold transition cursor-pointer">
+                    🔄 Đổi tranh khác
+                  </button>
+                </div>
+                <div class="text-sm font-bold text-slate-800">
+                  Từ khóa bắt buộc: <span id="wp1-keywords" class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200"></span>
+                </div>
+                <p id="wp1-hint" class="text-xs text-slate-600"></p>
+              </div>
+            </div>
+          </div>
           <textarea id="practice-textarea" oninput="onPracticeInput()" rows="10" placeholder="Nhập bài viết, transcript câu nói hoặc ghi chú buổi học của bạn tại đây..." class="w-full flex-1 p-3.5 rounded-xl border border-slate-300 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-500 resize-y"></textarea>
 
           <div class="flex flex-wrap items-center justify-end gap-2 mt-4">
@@ -1902,92 +1920,154 @@
       document.getElementById('practice-textarea').value = '';
       state.practiceText = '';
       document.getElementById('writing-grade-box')?.classList.add('hidden');
+      document.getElementById('wp1-prompt-box')?.classList.add('hidden');
       updateWordCount();
       saveState('Đã xóa nội dung nháp');
     }
-
-    function autoGradeWriting() {
-      const note = (document.getElementById('practice-note')?.value || '').toLowerCase();
-      const rawText = (document.getElementById('practice-textarea')?.value || '').trim();
-      const box = document.getElementById('writing-grade-box');
-      if (!box) return;
-      if (!rawText) {
-        showToast('Bạn hãy nhập bài viết trước khi bấm chấm điểm nhé!');
-        return;
+    const WRITING_PART1_PROMPTS = [
+      {
+        keywords: 'technician / laptop',
+        hint: 'Gợi ý: Mô tả nhân viên kỹ thuật đang kiểm tra/sửa máy tính xách tay tại bàn.',
+        svg: `<svg viewBox="0 0 240 150" class="w-full h-full">
+          <rect width="240" height="150" fill="#f1f5f9"/>
+          <rect x="20" y="102" width="200" height="10" rx="3" fill="#94a3b8"/>
+          <rect x="35" y="112" width="10" height="32" fill="#64748b"/>
+          <rect x="195" y="112" width="10" height="32" fill="#64748b"/>
+          <!-- Person -->
+          <circle cx="80" cy="48" r="14" fill="#334155"/>
+          <path d="M58 102 C58 72, 102 72, 102 102 Z" fill="#0d9488"/>
+          <line x1="94" y1="78" x2="128" y2="88" stroke="#0d9488" stroke-width="8" stroke-linecap="round"/>
+          <!-- Laptop -->
+          <rect x="122" y="64" width="52" height="34" rx="3" fill="#1e293b"/>
+          <rect x="126" y="68" width="44" height="26" rx="1" fill="#38bdf8"/>
+          <rect x="114" y="96" width="68" height="6" rx="2" fill="#475569"/>
+        </svg>`
+      },
+      {
+        keywords: 'woman / coffee',
+        hint: 'Gợi ý: Mô tả người phụ nữ đang cầm tách cà phê và nhìn ra cửa sổ.',
+        svg: `<svg viewBox="0 0 240 150" class="w-full h-full">
+          <rect width="240" height="150" fill="#fef3c7"/>
+          <rect x="130" y="18" width="88" height="84" rx="4" fill="#e0f2fe" stroke="#94a3b8" stroke-width="4"/>
+          <line x1="174" y1="18" x2="174" y2="102" stroke="#94a3b8" stroke-width="3"/>
+          <line x1="130" y1="60" x2="218" y2="60" stroke="#94a3b8" stroke-width="3"/>
+          <!-- Woman -->
+          <circle cx="85" cy="48" r="14" fill="#7c2d12"/>
+          <path d="M62 128 C62 72, 108 72, 108 128 Z" fill="#6366f1"/>
+          <line x1="100" y1="82" x2="122" y2="74" stroke="#6366f1" stroke-width="8" stroke-linecap="round"/>
+          <!-- Coffee cup -->
+          <rect x="120" y="66" width="16" height="18" rx="3" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+          <path d="M136 70 C142 70, 142 80, 136 80" fill="none" stroke="#475569" stroke-width="2"/>
+          <path d="M124 58 Q126 52 124 46" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+          <path d="M130 58 Q132 52 130 46" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+        </svg>`
+      },
+      {
+        keywords: 'boxes / stacked',
+        hint: 'Gợi ý: Mô tả các thùng hàng được xếp chồng lên nhau trên sàn/kệ.',
+        svg: `<svg viewBox="0 0 240 150" class="w-full h-full">
+          <rect width="240" height="150" fill="#f8fafc"/>
+          <line x1="0" y1="126" x2="240" y2="126" stroke="#cbd5e1" stroke-width="4"/>
+          <!-- Bottom boxes -->
+          <rect x="42" y="84" width="52" height="42" rx="2" fill="#d97706" stroke="#92400e" stroke-width="2"/>
+          <rect x="98" y="84" width="52" height="42" rx="2" fill="#f59e0b" stroke="#92400e" stroke-width="2"/>
+          <rect x="154" y="84" width="52" height="42" rx="2" fill="#d97706" stroke="#92400e" stroke-width="2"/>
+          <!-- Top stacked boxes -->
+          <rect x="68" y="42" width="52" height="42" rx="2" fill="#fbbf24" stroke="#92400e" stroke-width="2"/>
+          <rect x="124" y="42" width="52" height="42" rx="2" fill="#d97706" stroke="#92400e" stroke-width="2"/>
+        </svg>`
+      },
+      {
+        keywords: 'people / meeting',
+        hint: 'Gợi ý: Mô tả nhóm người đang ngồi quanh bàn trong phòng họp.',
+        svg: `<svg viewBox="0 0 240 150" class="w-full h-full">
+          <rect width="240" height="150" fill="#eff6ff"/>
+          <!-- Whiteboard -->
+          <rect x="70" y="14" width="100" height="44" rx="3" fill="#ffffff" stroke="#64748b" stroke-width="3"/>
+          <line x1="84" y1="28" x2="145" y2="28" stroke="#cbd5e1" stroke-width="3"/>
+          <line x1="84" y1="40" x2="130" y2="40" stroke="#94a3b8" stroke-width="3"/>
+          <!-- People -->
+          <circle cx="52" cy="76" r="11" fill="#1e293b"/>
+          <path d="M36 112 C36 90, 68 90, 68 112 Z" fill="#0d9488"/>
+          <circle cx="120" cy="76" r="11" fill="#334155"/>
+          <path d="M104 112 C104 90, 136 90, 136 112 Z" fill="#2563eb"/>
+          <circle cx="188" cy="76" r="11" fill="#1e293b"/>
+          <path d="M172 112 C172 90, 204 90, 204 112 Z" fill="#7c3aed"/>
+          <!-- Table -->
+          <rect x="26" y="106" width="188" height="16" rx="4" fill="#94a3b8"/>
+        </svg>`
+      },
+      {
+        keywords: 'bicycles / lined up',
+        hint: 'Gợi ý: Mô tả những chiếc xe đạp được xếp thẳng hàng ngoài trời.',
+        svg: `<svg viewBox="0 0 240 150" class="w-full h-full">
+          <rect width="240" height="150" fill="#ecfeff"/>
+          <rect x="0" y="114" width="240" height="36" fill="#cbd5e1"/>
+          <!-- Bike 1 -->
+          <circle cx="48" cy="106" r="14" fill="none" stroke="#0f172a" stroke-width="3"/>
+          <circle cx="84" cy="106" r="14" fill="none" stroke="#0f172a" stroke-width="3"/>
+          <path d="M48 106 L64 86 L84 106 M64 86 L58 76 M64 86 L78 86 L84 106" fill="none" stroke="#0d9488" stroke-width="3"/>
+          <!-- Bike 2 -->
+          <circle cx="116" cy="106" r="14" fill="none" stroke="#0f172a" stroke-width="3"/>
+          <circle cx="152" cy="106" r="14" fill="none" stroke="#0f172a" stroke-width="3"/>
+          <path d="M116 106 L132 86 L152 106 M132 86 L126 76 M132 86 L146 86 L152 106" fill="none" stroke="#2563eb" stroke-width="3"/>
+          <!-- Bike 3 -->
+          <circle cx="184" cy="106" r="14" fill="none" stroke="#0f172a" stroke-width="3"/>
+          <circle cx="218" cy="106" r="14" fill="none" stroke="#0f172a" stroke-width="3"/>
+          <path d="M184 106 L200 86 L218 106 M200 86 L194 76 M200 86 L214 86 L218 106" fill="none" stroke="#e11d48" stroke-width="3"/>
+        </svg>`
       }
+    ];
+    let wp1Index = 0;
 
-      const words = rawText.split(/\s+/).filter(Boolean).length;
-      const tips = [];
-      let scoreText = '';
-      let isGood = true;
+    function renderWritingPart1Prompt() {
+      const box = document.getElementById('wp1-prompt-box');
+      const svgBox = document.getElementById('wp1-svg-container');
+      const label = document.getElementById('wp1-label');
+      const kw = document.getElementById('wp1-keywords');
+      const hint = document.getElementById('wp1-hint');
+      if (!box || !svgBox || !label || !kw || !hint) return;
 
-      if (note.includes('part 1')) {
-        // Lấy phần sau "Câu của bạn:" nếu người dùng dùng mẫu Part 1
-        const parts = rawText.split(/câu của bạn\s*:/i);
-        const sentence = (parts.length > 1 ? parts[1] : rawText).trim();
-        const kwMatch = rawText.match(/từ khóa[^:]*:\s*([^\n]+)/i);
-        let kwScore = 1;
-        if (kwMatch) {
-          const kws = kwMatch[1].split(/[\/,;]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
-          const missing = kws.filter(k => !sentence.toLowerCase().includes(k));
-          if (missing.length > 0) {
-            kwScore = 0;
-            tips.push(`Thiếu từ khóa: <strong>${escapeHtml(missing.join(', '))}</strong>.`);
-          } else {
-            tips.push('Đã dùng đủ từ khóa đề bài!');
-          }
-        }
-        const hasCap = /^[A-Z]/.test(sentence);
-        const hasDot = /[.!?]$/.test(sentence);
-        const sWords = sentence ? sentence.split(/\s+/).length : 0;
-        if (!hasCap) tips.push('Chữ cái đầu câu nên viết hoa.');
-        if (!hasDot) tips.push('Nhớ thêm dấu chấm (.) ở cuối câu.');
-        if (sWords < 5) tips.push('Câu hơi ngắn — thử thêm địa điểm hoặc hành động chi tiết hơn.');
-        const pts = Math.max(0, Math.min(3, kwScore + (hasCap && hasDot ? 1 : 0) + (sWords >= 5 ? 1 : 0)));
-        scoreText = `Điểm ước lượng Writing Part 1: <strong>${pts} / 3</strong> (${sWords} từ)`;
-        isGood = pts >= 2;
-      } else if (note.includes('part 2')) {
-        const hasGreeting = /(dear|hi|hello)/i.test(rawText);
-        const hasClosing = /(regards|sincerely|best|thank)/i.test(rawText);
-        let pts = 1;
-        if (hasGreeting) pts++; else tips.push('Thiếu lời chào mở đầu (Dear/Hello...).');
-        if (hasClosing) pts++; else tips.push('Thiếu lời kết/ký tên (Best regards,...).');
-        if (words >= 50) pts++; else tips.push(`Bài hiện có ${words} từ — nên viết khoảng 60–120 từ để đủ ý.`);
-        scoreText = `Điểm ước lượng Writing Part 2: <strong>${pts} / 4</strong> (${words} từ)`;
-        isGood = pts >= 3;
-      } else {
-        const hasIntro = /(opinion|agree|disagree|believe|think)/i.test(rawText);
-        const hasTrans = /(firstly|secondly|however|moreover|therefore|finally|in conclusion)/i.test(rawText);
-        let pts = 1;
-        if (hasIntro) pts++; else tips.push('Nên nêu rõ quan điểm ở mở bài (In my opinion / I agree that...).');
-        if (hasTrans) pts++; else tips.push('Thêm từ nối (Firstly, Secondly, However, In conclusion) để mạch lạc hơn.');
-        if (words >= 100) pts++; else tips.push(`Hiện có ${words} từ — mục tiêu Part 3 là 150–200+ từ.`);
-        if (words >= 150) pts++;
-        scoreText = `Điểm ước lượng Writing Part 3: <strong>${pts} / 5</strong> (${words} từ)`;
-        isGood = pts >= 4;
+      const p = WRITING_PART1_PROMPTS[wp1Index % WRITING_PART1_PROMPTS.length];
+      box.classList.remove('hidden');
+      svgBox.innerHTML = p.svg;
+      label.textContent = `Tranh ${wp1Index + 1} / ${WRITING_PART1_PROMPTS.length}`;
+      kw.textContent = p.keywords;
+      hint.textContent = p.hint;
+    }
+
+    function nextWritingPart1Prompt() {
+      wp1Index = (wp1Index + 1) % WRITING_PART1_PROMPTS.length;
+      const p = WRITING_PART1_PROMPTS[wp1Index];
+      renderWritingPart1Prompt();
+      const taEl = document.getElementById('practice-textarea');
+      if (taEl) {
+        taEl.value = `Từ khóa đề bài: ${p.keywords}\n\nCâu của bạn:\n`;
+        state.practiceText = taEl.value;
+        updateWordCount();
+        saveState();
       }
-
-      box.className = `mt-4 rounded-xl border p-4 text-sm space-y-1.5 ${isGood ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`;
-      box.innerHTML = `
-        <div class="font-extrabold text-base">🎯 ${scoreText}</div>
-        ${tips.length ? `<ul class="list-disc pl-5 text-xs sm:text-sm space-y-0.5">${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : '<div class="text-xs font-semibold">Cấu trúc rất ổn rồi! Bạn có thể bấm "Sao chép gửi chấm" để mình sửa chi tiết ngữ pháp.</div>'}
-      `;
     }
 
     function loadWritingTemplate(part) {
       const noteEl = document.getElementById('practice-note');
       const taEl = document.getElementById('practice-textarea');
+      const wp1Box = document.getElementById('wp1-prompt-box');
       if (!noteEl || !taEl) return;
 
       if (part === 'p1') {
+        const p = WRITING_PART1_PROMPTS[wp1Index % WRITING_PART1_PROMPTS.length];
         noteEl.value = 'Writing Part 1 - Viết 1 câu mô tả tranh (Dùng đủ 2 từ khóa)';
-        taEl.value = 'Từ khóa đề bài (VD: technician / while):\n\nCâu của bạn:\n';
+        taEl.value = `Từ khóa đề bài: ${p.keywords}\n\nCâu của bạn:\n`;
+        renderWritingPart1Prompt();
         setTimerPreset(90, 'Writing Part 1 (90s)');
       } else if (part === 'p2') {
+        wp1Box?.classList.add('hidden');
         noteEl.value = 'Writing Part 2 - Phản hồi Email (10 phút)';
         taEl.value = 'Dear [Tên],\n\nThank you for your email regarding...\n\n[Trả lời ý 1 / Câu hỏi 1]\n\n[Trả lời ý 2 / Đề xuất]\n\nBest regards,\nThanh';
         setTimerPreset(600, 'Writing Part 2 (10 phút)');
       } else if (part === 'p3') {
+        wp1Box?.classList.add('hidden');
         noteEl.value = 'Writing Part 3 - Opinion Essay (20 phút)';
         taEl.value = 'In my opinion, I strongly agree/disagree that...\n\nFirstly, ...\n\nSecondly, ...\n\nIn conclusion, ...';
         setTimerPreset(1200, 'Writing Part 3 (20 phút)');
