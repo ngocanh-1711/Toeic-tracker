@@ -1515,11 +1515,135 @@
     }
 
     // Error Drill Practice Panel
+    const ERROR_DRILL_BANK = [
+      {
+        skill: 'Reading - Part 5',
+        q: 'All project proposals must be submitted to the manager ______ 5:00 P.M. this Friday.',
+        options: ['until', 'by', 'since', 'during'],
+        answer: 1,
+        explanation: 'Hành động hoàn tất trước hạn chót (deadline) dùng giới từ "by". "until" dùng cho hành động kéo dài liên tục.'
+      },
+      {
+        skill: 'Reading - Part 5',
+        q: 'The customer service desk will remain open ______ 8:00 P.M. to accommodate evening visitors.',
+        options: ['by', 'until', 'for', 'at'],
+        answer: 1,
+        explanation: 'Trạng thái kéo dài liên tục tới mốc 8:00 P.M. ("remain open") dùng "until".'
+      },
+      {
+        skill: 'Reading - Part 5',
+        q: 'Before renewing the annual contract, the operations manager carefully evaluated the ______ of the delivery schedule.',
+        options: ['rely', 'reliably', 'reliability', 'reliable'],
+        answer: 2,
+        explanation: 'Sau mạo từ "the" và trước giới từ "of" luôn ưu tiên chọn Danh từ ("reliability" = độ tin cậy).'
+      },
+      {
+        skill: 'Reading - Part 5',
+        q: 'During employee orientation, the department head will explain ______ expectations to every new team member.',
+        options: ['his', 'he', 'him', 'himself'],
+        answer: 0,
+        explanation: 'Trước danh từ "expectations" cần tính từ sở hữu ("his").'
+      },
+      {
+        skill: 'Reading - Part 5',
+        q: 'After a thorough review, the board appointed the most ______ executive to lead the merger.',
+        options: ['qualifying', 'qualified', 'qualify', 'qualification'],
+        answer: 1,
+        explanation: 'Sau "the most" và trước danh từ "executive" cần một Tính từ ("qualified" = đủ năng lực).'
+      },
+      {
+        skill: 'Reading - Part 5',
+        q: 'Mr. Halloran expressed ______ in overseeing the department\'s software transition.',
+        options: ['confident', 'confidently', 'confidence', 'confidences'],
+        answer: 2,
+        explanation: 'Sau ngoại động từ "expressed" cần Danh từ làm tân ngữ ("confidence" = sự tự tin).'
+      },
+      {
+        skill: 'Reading - Part 5',
+        q: 'The online learning platform recorded a ______ increase in enrollment last quarter.',
+        options: ['significant', 'significantly', 'significance', 'signify'],
+        answer: 0,
+        explanation: 'Trước danh từ "increase" cần Tính từ ("significant" = đáng kể).'
+      },
+      {
+        skill: 'Reading - Part 5',
+        q: '______ the temporary shortage of raw materials, the shipment will be delayed until next week.',
+        options: ['Because', 'Although', 'Due to', 'Unless'],
+        answer: 2,
+        explanation: 'Phía sau là cụm danh từ "the temporary shortage..." nên dùng giới từ "Due to" (bởi vì).'
+      },
+      {
+        skill: 'Listening - Part 1',
+        q: 'Trong tranh chụp căn phòng trống KHÔNG có người, trên bàn đã bày sẵn các tách cà phê. Câu mô tả nào đúng?',
+        options: [
+          'Coffee cups are being washed in the sink.',
+          'Coffee cups have been placed on the table.',
+          'A waiter is serving coffee to customers.',
+          'The table is being wiped down.'
+        ],
+        answer: 1,
+        explanation: 'Ảnh không có người nên loại đáp án có "being" / đang làm. Chọn "have been placed" (trạng thái kết quả).'
+      },
+      {
+        skill: 'Listening - Part 1',
+        q: 'Một vài chiếc xe đạp đã được dựng sẵn thành hàng sát tường ngoài tòa nhà, không có ai đứng gần đó.',
+        options: [
+          'Bicycles are being parked next to a building.',
+          'A cyclist is repairing a bicycle.',
+          'Bicycles have been lined up along a wall.',
+          'A man is riding a bicycle down the street.'
+        ],
+        answer: 2,
+        explanation: 'Trạng thái đã xếp thành hàng sẵn dùng "have been lined up", tránh bẫy "are being parked".'
+      },
+      {
+        skill: 'Listening - Part 2',
+        q: '"Didn\'t Mr. Sato already approve the travel budget?"',
+        options: [
+          'Yes, the train ticket is very cheap.',
+          'He\'s waiting for the final receipts from accounting.',
+          'The meeting room is on the third floor.'
+        ],
+        answer: 1,
+        explanation: 'Part 2 thường trả lời gián tiếp bằng lý do/trạng thái liên quan thay vì nói Yes/No thẳng.'
+      },
+      {
+        skill: 'Listening - Part 2',
+        q: '"Have you had a chance to review the updated safety manual?"',
+        options: [
+          'Yes, I usually drive safely to work.',
+          'No, I went to the park yesterday.',
+          'It\'s been a very busy morning for our team.'
+        ],
+        answer: 2,
+        explanation: 'Đáp án A bẫy lặp từ "safety/safely". Đáp án C trả lời gián tiếp hợp lý.'
+      }
+    ];
+
+    let errorDrillQueue = [];
+    let errorDrillIndex = 0;
+    let errorDrillAnswered = false;
+
+    function buildErrorDrillQueue() {
+      const logs = state.errorLogs || [];
+      const counts = {};
+      logs.forEach(l => { counts[l.skill] = (counts[l.skill] || 0) + 1; });
+      const topSkills = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k]) => k);
+
+      let pool = ERROR_DRILL_BANK.filter(q => topSkills.includes(q.skill));
+      if (pool.length === 0) pool = [...ERROR_DRILL_BANK];
+      return pool.sort(() => Math.random() - 0.5);
+    }
+
     function toggleErrorDrill() {
       const panel = document.getElementById('error-drill-panel');
       if (!panel) return;
       panel.classList.toggle('hidden');
       if (!panel.classList.contains('hidden')) {
+        errorDrillQueue = buildErrorDrillQueue();
+        errorDrillIndex = 0;
         renderErrorDrill();
       }
     }
@@ -1528,27 +1652,143 @@
       const body = document.getElementById('error-drill-body');
       const weakest = document.getElementById('error-drill-weakest');
       if (!body || !weakest) return;
+
       const logs = state.errorLogs || [];
-      if (logs.length === 0) {
-        weakest.textContent = 'Chưa có lỗi sai nào trong Sổ lỗi sai.';
-        body.innerHTML = `<p class="text-sm text-slate-500">Hãy thêm hoặc nhập lỗi sai từ STUDY4 trước khi luyện tập nhé.</p>`;
-        return;
-      }
       const counts = {};
       logs.forEach(l => { counts[l.skill] = (counts[l.skill] || 0) + 1; });
       const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-      weakest.textContent = `Phần bạn hay sai nhất: ${sorted.map(([k, v]) => `${k} (${v} lỗi)`).join(' • ')}`;
-      body.innerHTML = sorted.slice(0, 3).map(([skill, count]) => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-          <div>
-            <div class="text-sm font-bold text-slate-900">${escapeHtml(skill)}</div>
-            <div class="text-xs text-slate-500">Đang có ${count} lỗi cần rà soát kỹ bẫy.</div>
-          </div>
-          <button type="button" onclick="document.getElementById('err-filter-part').value='${escapeHtml(skill)}'; renderErrorLogs(); toggleErrorDrill();" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
-            Lọc xem lỗi
+      weakest.textContent = sorted.length
+        ? `Các phần bạn đang sai nhiều nhất: ${sorted.map(([k, v]) => `${k} (${v} lỗi)`).join(' • ')}`
+        : 'Đang dùng bộ câu hỏi tổng hợp Part 1, 2 & 5.';
+
+      if (errorDrillQueue.length === 0) {
+        errorDrillQueue = buildErrorDrillQueue();
+      }
+      const item = errorDrillQueue[errorDrillIndex % errorDrillQueue.length];
+      errorDrillAnswered = false;
+
+      body.innerHTML = `
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <span class="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">${escapeHtml(item.skill)}</span>
+          <span class="text-xs font-semibold text-slate-500">Câu ${errorDrillIndex + 1} / ${errorDrillQueue.length}</span>
+        </div>
+
+        <p class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed pt-1">${escapeHtml(item.q)}</p>
+
+        <div class="grid grid-cols-1 gap-2">
+          ${item.options.map((opt, idx) => `
+            <button type="button" data-ed-idx="${idx}" onclick="answerErrorDrill(${idx})" class="ed-opt-btn w-full text-left px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-400 text-sm font-medium text-slate-800 transition cursor-pointer">
+              <strong class="mr-2">${String.fromCharCode(65 + idx)}.</strong>${escapeHtml(opt)}
+            </button>
+          `).join('')}
+        </div>
+
+        <div id="ed-feedback" class="hidden rounded-xl p-3.5 text-sm font-medium"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button type="button" onclick="generateMoreSimilarDrills()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition cursor-pointer">
+            ➕ Tạo thêm 6 câu tương tự
+          </button>
+          <button type="button" onclick="nextErrorDrill()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+            Câu tiếp theo →
           </button>
         </div>
-      `).join('');
+      `;
+    }
+
+    function answerErrorDrill(selectedIdx) {
+      if (errorDrillAnswered) return;
+      errorDrillAnswered = true;
+      const item = errorDrillQueue[errorDrillIndex % errorDrillQueue.length];
+      const isCorrect = selectedIdx === item.answer;
+
+      document.querySelectorAll('.ed-opt-btn').forEach((btn, i) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:bg-amber-50', 'hover:border-amber-400');
+        if (i === item.answer) {
+          btn.className = 'ed-opt-btn w-full text-left px-4 py-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm font-bold text-emerald-900';
+        } else if (i === selectedIdx && !isCorrect) {
+          btn.className = 'ed-opt-btn w-full text-left px-4 py-2.5 rounded-xl border-2 border-rose-400 bg-rose-50 text-sm font-semibold text-rose-800';
+        } else {
+          btn.classList.add('opacity-55');
+        }
+      });
+
+      const fb = document.getElementById('ed-feedback');
+      if (fb) {
+        fb.className = `rounded-xl p-3.5 text-sm font-medium border ${isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`;
+        fb.innerHTML = `${isCorrect ? '✅ <strong>Chính xác!</strong>' : '❌ <strong>Chưa đúng!</strong>'} ${escapeHtml(item.explanation)}`;
+      }
+    }
+
+    function nextErrorDrill() {
+      if (errorDrillQueue.length === 0) return;
+      errorDrillIndex = (errorDrillIndex + 1) % errorDrillQueue.length;
+      renderErrorDrill();
+    }
+
+    function generateMoreSimilarDrills() {
+      const names = ['Mr. Kim', 'Ms. Rivera', 'Dr. Patel', 'Mr. Nguyen'];
+      const times = ['3:00 P.M.', '5:30 P.M.', 'noon', 'Thursday'];
+      const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+      const newItems = [
+        {
+          skill: 'Reading - Part 5',
+          q: `${pick(names)} must submit the revised report ______ ${pick(times)}.`,
+          options: ['until', 'by', 'since', 'during'],
+          answer: 1,
+          explanation: 'Hạn chót hoàn thành công việc (deadline) dùng giới từ "by".'
+        },
+        {
+          skill: 'Reading - Part 5',
+          q: `The reception desk will remain open ______ ${pick(times)} for late arrivals.`,
+          options: ['by', 'until', 'for', 'at'],
+          answer: 1,
+          explanation: 'Trạng thái kéo dài liên tục dùng "until".'
+        },
+        {
+          skill: 'Reading - Part 5',
+          q: 'Our team reviewed the ______ of the updated shipping route before signing the contract.',
+          options: ['reliable', 'reliably', 'reliability', 'rely'],
+          answer: 2,
+          explanation: 'Sau mạo từ "the" và trước giới từ "of" cần Danh từ ("reliability").'
+        },
+        {
+          skill: 'Reading - Part 5',
+          q: 'The director will share ______ feedback during the weekly meeting.',
+          options: ['his', 'he', 'him', 'himself'],
+          answer: 0,
+          explanation: 'Trước danh từ "feedback" cần tính từ sở hữu ("his").'
+        },
+        {
+          skill: 'Listening - Part 1',
+          q: 'Ảnh chụp phòng họp trống, tài liệu đã đặt sẵn trên bàn. Câu nào đúng?',
+          options: [
+            'Documents are being printed right now.',
+            'Documents have been placed on the table.',
+            'People are discussing a report.',
+            'The table is being carried outside.'
+          ],
+          answer: 1,
+          explanation: 'Không có người trong ảnh → ưu tiên trạng thái kết quả ("have been placed").'
+        },
+        {
+          skill: 'Listening - Part 1',
+          q: 'Ảnh chụp một kệ hàng trong cửa hàng, các hộp đã được xếp chồng lên nhau.',
+          options: [
+            'Boxes are being packed by workers.',
+            'Boxes have been stacked on the shelves.',
+            'A customer is carrying a box.',
+            'The shelves are being painted.'
+          ],
+          answer: 1,
+          explanation: 'Trạng thái đã xếp chồng sẵn dùng "have been stacked", tránh bẫy "being".'
+        }
+      ];
+      errorDrillQueue = [...errorDrillQueue, ...newItems];
+      showToast('Đã tạo thêm 6 câu tương tự để bạn luyện tập!');
+      errorDrillIndex = errorDrillQueue.length - newItems.length;
+      renderErrorDrill();
     }
 
     // =====================================================
