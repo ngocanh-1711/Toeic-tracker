@@ -2078,6 +2078,137 @@
       saveState('Đã tải mẫu & đặt đồng hồ tự động!');
     }
 
+    function autoGradeWriting() {
+      const note = (document.getElementById('practice-note')?.value || '').toLowerCase();
+      const rawText = (document.getElementById('practice-textarea')?.value || '').trim();
+      const box = document.getElementById('writing-grade-box');
+      if (!box) return;
+
+      if (!rawText) {
+        showToast('Bạn hãy nhập bài viết trước khi bấm Tự chấm nhanh nhé!');
+        return;
+      }
+
+      // Lọc bỏ phần tiêu đề gợi ý nếu có ở Part 1
+      const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+      const userLine = lines
+        .filter(l => !l.toLowerCase().startsWith('từ khóa đề bài:') && !l.toLowerCase().startsWith('câu của bạn:'))
+        .join(' ')
+        .trim();
+
+      const textToGrade = userLine || rawText;
+      const words = textToGrade.split(/\s+/).filter(Boolean);
+      const wordCount = words.length;
+      const notes = [];
+      let scoreText = '';
+      let isGood = false;
+
+      if (note.includes('part 1') || !document.getElementById('wp1-prompt-box')?.classList.contains('hidden')) {
+        // Writing Part 1: chấm thang /3
+        let score = 0;
+        const p = WRITING_PART1_PROMPTS[wp1Index % WRITING_PART1_PROMPTS.length];
+        const reqKws = p.keywords.split('/').map(k => k.trim().toLowerCase()).filter(Boolean);
+        const lowerText = textToGrade.toLowerCase();
+        const usedKws = reqKws.filter(k => lowerText.includes(k));
+
+        if (usedKws.length === reqKws.length) {
+          score += 1;
+          notes.push(`✅ Đã dùng đủ 2 từ khóa bắt buộc (${reqKws.join(' / ')}).`);
+        } else {
+          const missing = reqKws.filter(k => !lowerText.includes(k));
+          notes.push(`❌ Thiếu từ khóa bắt buộc: <strong>${escapeHtml(missing.join(', '))}</strong>.`);
+        }
+
+        const startsCapital = /^[A-Z]/.test(textToGrade);
+        const endsPunct = /[.!?]$/.test(textToGrade);
+        if (startsCapital && endsPunct) {
+          score += 1;
+          notes.push('✅ Định dạng câu chuẩn (viết hoa đầu câu, có dấu chấm cuối câu).');
+        } else {
+          notes.push('⚠️ Lưu ý viết hoa chữ cái đầu câu và kết thúc bằng dấu chấm (.).');
+        }
+
+        if (wordCount >= 6) {
+          score += 1;
+          notes.push(`✅ Độ dài câu hợp lý (${wordCount} từ).`);
+        } else {
+          notes.push(`⚠️ Câu hơi ngắn (${wordCount} từ) — nên mở rộng thêm nơi chốn/hành động cụ thể.`);
+        }
+
+        scoreText = `Điểm ước lượng Writing Part 1: ${score} / 3`;
+        isGood = score >= 2;
+      } else if (note.includes('part 2') || note.includes('email')) {
+        // Writing Part 2: chấm thang /4
+        let score = 0;
+        const lowerText = textToGrade.toLowerCase();
+        if (/(dear|hi|hello)\b/.test(lowerText)) {
+          score += 1;
+          notes.push('✅ Có lời chào mở đầu email.');
+        } else {
+          notes.push('⚠️ Nên thêm lời chào mở đầu (VD: Dear [Tên],).');
+        }
+        if (/(best regards|sincerely|kind regards|thank you|best,)/.test(lowerText)) {
+          score += 1;
+          notes.push('✅ Có lời kết lịch sự.');
+        } else {
+          notes.push('⚠️ Nên thêm lời kết (VD: Best regards,).');
+        }
+        if (wordCount >= 40) {
+          score += 1;
+          notes.push(`✅ Độ dài email tốt (${wordCount} từ).`);
+        } else {
+          notes.push(`⚠️ Email hơi ngắn (${wordCount} từ) — mục tiêu tối thiểu 40–80 từ.`);
+        }
+        if (textToGrade.includes('?') || /(please|could you|would you|i would like|let me know)/.test(lowerText)) {
+          score += 1;
+          notes.push('✅ Có câu hỏi hoặc đề xuất/phản hồi tương tác rõ ràng.');
+        } else {
+          notes.push('⚠️ Nên thêm ít nhất 1 câu hỏi hoặc lời đề nghị theo đúng yêu cầu đề bài.');
+        }
+        scoreText = `Điểm ước lượng Writing Part 2: ${score} / 4`;
+        isGood = score >= 3;
+      } else {
+        // Writing Part 3 (Essay): chấm thang /5
+        let score = 0;
+        const lowerText = textToGrade.toLowerCase();
+        if (/(in my opinion|i believe|i agree|i disagree)/.test(lowerText)) {
+          score += 1;
+          notes.push('✅ Nêu rõ quan điểm mở bài.');
+        } else {
+          notes.push('⚠️ Nên nêu rõ quan điểm (In my opinion, I strongly agree/disagree...).');
+        }
+        if (/(firstly|first,|for example|moreover|secondly|in addition|however)/.test(lowerText)) {
+          score += 1;
+          notes.push('✅ Có sử dụng từ nối liên kết ý.');
+        } else {
+          notes.push('⚠️ Nên thêm từ nối (Firstly, Secondly, Moreover, For example...).');
+        }
+        if (/(in conclusion|to sum up|overall)/.test(lowerText)) {
+          score += 1;
+          notes.push('✅ Có phần kết bài tóm tắt lại ý.');
+        } else {
+          notes.push('⚠️ Nên thêm câu kết bài (In conclusion, ...).');
+        }
+        if (wordCount >= 100) score += 1;
+        if (wordCount >= 150) {
+          score += 1;
+          notes.push(`✅ Đạt mục tiêu độ dài tốt (${wordCount} từ).`);
+        } else {
+          notes.push(`⚠️ Số từ hiện tại: ${wordCount} từ (mục tiêu TOEIC Part 3: 150–200+ từ).`);
+        }
+        scoreText = `Điểm ước lượng Writing Part 3: ${score} / 5`;
+        isGood = score >= 4;
+      }
+
+      box.className = `mt-4 rounded-xl border p-4 text-sm space-y-1.5 ${isGood ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`;
+      box.innerHTML = `
+        <div class="font-extrabold text-base">${escapeHtml(scoreText)}</div>
+        <ul class="space-y-1 text-xs sm:text-sm list-none pl-0">${notes.map(n => `<li>${n}</li>`).join('')}</ul>
+      `;
+      box.classList.remove('hidden');
+      showToast('Đã chấm điểm nhanh xong!');
+    }
+
     // =====================================================
     // TAB 4: VOCABULARY & PARAPHRASE
     // =====================================================
