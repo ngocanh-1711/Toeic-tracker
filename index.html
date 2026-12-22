@@ -85,6 +85,13 @@
             <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span id="cloud-sync-text">Đang kết nối...</span>
           </div>
+          <button type="button" onclick="exportBackupJSON()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold transition cursor-pointer" title="Xuất toàn bộ dữ liệu để chuyển sang iPhone">
+            <span>💾 Xuất sao lưu</span>
+          </button>
+          <button type="button" onclick="document.getElementById('backup-file-input').click()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold transition cursor-pointer" title="Nhập file sao lưu từ máy tính hoặc iPhone">
+            <span>📂 Nhập sao lưu</span>
+          </button>
+          <input id="backup-file-input" type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
           <button type="button" onclick="openStudy4ImportModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
@@ -678,13 +685,27 @@
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'toeic-8week-tracker';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const defaultFirebaseConfig = {
+      apiKey: "AIzaSyCvc9WhVFoXnhGOqb13vcpexMe1TfEPPCo",
+      authDomain: "toeic-tracker-d4f91.firebaseapp.com",
+      projectId: "toeic-tracker-d4f91",
+      storageBucket: "toeic-tracker-d4f91.firebasestorage.app",
+      messagingSenderId: "602475321085",
+      appId: "1:602475321085:web:d4936bbd7bccf637a61094"
+    };
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : defaultFirebaseConfig;
 
     let db = null;
     let auth = null;
     let cloudUser = null;
     let unsubscribeCloud = null;
     let isApplyingCloudUpdate = false;
+
+    function getStateDocRef() {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'toeic_tracker', 'ngoc_thanh_state');
+    }
 
     function setCloudBadge(statusText, colorClass) {
       const txt = document.getElementById('cloud-sync-text');
@@ -716,8 +737,7 @@
           return;
         }
 
-        const userId = cloudUser.uid;
-        const stateRef = doc(db, 'artifacts', appId, 'users', userId, 'tracker', 'state');
+        const stateRef = getStateDocRef();
 
         if (unsubscribeCloud) unsubscribeCloud();
         unsubscribeCloud = onSnapshot(
@@ -755,7 +775,7 @@
     window.pushStateToCloud = async (jsonString) => {
       if (!cloudUser || !db || isApplyingCloudUpdate || !jsonString) return;
       try {
-        const stateRef = doc(db, 'artifacts', appId, 'users', cloudUser.uid, 'tracker', 'state');
+        const stateRef = getStateDocRef();
         await setDoc(stateRef, {
           payload: jsonString,
           updatedAt: Date.now()
@@ -1083,6 +1103,47 @@
         window.pushStateToCloud(serialized);
       }
       if (showToastMsg) showToast(showToastMsg);
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `TOEIC_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất file sao lưu! Gửi sang iPhone để nhập nhé.');
+    }
+
+    function importBackupJSON(e) {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+          state = { ...structuredClone(DEFAULT_STATE), ...parsed };
+          saveState('Đã nhập toàn bộ dữ liệu sao lưu thành công!');
+          syncTodayTaskByDate();
+          renderCountdown();
+          renderScoreCards();
+          renderTodayMission();
+          renderDailyTasks();
+          renderRoadmapOverview();
+          updateOverallProgress();
+          renderErrorLogs();
+          renderVocab();
+          document.getElementById('practice-textarea').value = state.practiceText || '';
+          document.getElementById('practice-note').value = state.practiceNote || '';
+          updateWordCount();
+        } catch (err) {
+          showToast('File sao lưu không hợp lệ!');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      e.target.value = '';
     }
 
     window.getCurrentStateJson = () => JSON.stringify(state);
