@@ -2092,7 +2092,9 @@
       // Lọc bỏ phần tiêu đề gợi ý nếu có ở Part 1
       const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
       const userLine = lines
-        .filter(l => !l.toLowerCase().startsWith('từ khóa đề bài:') && !l.toLowerCase().startsWith('câu của bạn:'))
+        .filter(l => !l.toLowerCase().startsWith('từ khóa đề bài:'))
+        .map(l => l.replace(/^câu của bạn:\s*/i, '').trim())
+        .filter(Boolean)
         .join(' ')
         .trim();
 
