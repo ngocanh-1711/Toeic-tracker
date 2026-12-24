@@ -155,6 +155,52 @@
         <!-- Rendered by JS -->
       </div>
 
+      <!-- Checkpoint & Lịch 1–1.5h/ngày (23/12/2026 – 31/03/2027) -->
+      <div id="checkpoint-plan-section" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+              <span>23/12/2026 – 31/03/2027</span>
+              <span>•</span>
+              <span>Đồng bộ Firestore</span>
+            </div>
+            <h2 class="text-lg font-bold text-slate-900">Checkpoint &amp; Lịch 1–1.5h/ngày</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Nền <strong>&lt;450</strong> → Đích <strong>785 L&amp;R</strong> (400 L, 385 R) + <strong>310 S&amp;W</strong> (160 S, 150 W). Mốc quyết định đăng ký thi: <strong>31/01/2027</strong> (~600+ chốt cuối T3/2027; &lt;550 ưu tiên vững nền trước khi thi).
+            </p>
+          </div>
+          <div id="checkpoint-decision-badge" class="shrink-0 px-3.5 py-2 rounded-xl border text-xs font-bold bg-slate-50 text-slate-700 border-slate-200">
+            Chưa có điểm mốc 31/01
+          </div>
+        </div>
+
+        <!-- 5 Checkpoint Cards -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-extrabold text-slate-800">5 mốc Checkpoint &amp; Cảnh báo lệch mốc</h3>
+          <div id="checkpoints-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- 75-minute Daily Checklist -->
+        <div class="border-t border-slate-100 pt-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-800">Khung 75 phút/ngày (tới 15/01/2027)</h3>
+              <p class="text-xs text-slate-500">Chọn ngày và tick từng block khi hoàn thành — tự động lưu &amp; đồng bộ đám mây.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="daily75-date-input" type="date" onchange="onDaily75DateChange(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <span id="daily75-progress-pill" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold">0/4 (0 phút)</span>
+            </div>
+          </div>
+
+          <div id="daily75-blocks" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
       <!-- Week 1 Daily Tasks -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -825,257 +871,72 @@
 
   <script>
     // =====================================================
-    // STORAGE KEY & DEFAULT DATA
+    // CORE STATE, DEFAULT DATA, STORAGE & TOAST HELPERS
     // =====================================================
-    const STORAGE_KEY = 'toeic_8week_tracker_thanh_v4';
+    const STORAGE_KEY = 'toeic_8week_tracker_v1';
 
     const DEFAULT_STATE = {
       scores: {
-        L: { label: 'Listening', current: 0, target: 400, max: 495, color: 'from-sky-400 to-blue-500', text: 'text-sky-300' },
-        R: { label: 'Reading', current: 0, target: 385, max: 495, color: 'from-teal-400 to-emerald-500', text: 'text-teal-300' },
-        S: { label: 'Speaking', current: 0, target: 160, max: 200, color: 'from-purple-400 to-indigo-500', text: 'text-purple-300' },
-        W: { label: 'Writing', current: 0, target: 150, max: 200, color: 'from-fuchsia-400 to-purple-500', text: 'text-fuchsia-300' }
+        L: { label: 'Listening', current: 220, target: 400, max: 495, color: 'from-sky-400 to-cyan-400', text: 'text-sky-300' },
+        R: { label: 'Reading', current: 200, target: 385, max: 495, color: 'from-indigo-400 to-blue-400', text: 'text-indigo-300' },
+        S: { label: 'Speaking', current: 0, target: 160, max: 200, color: 'from-emerald-400 to-teal-400', text: 'text-emerald-300' },
+        W: { label: 'Writing', current: 0, target: 150, max: 200, color: 'from-purple-400 to-fuchsia-400', text: 'text-purple-300' }
       },
       roadmapExpanded: true,
       dailyTasks: [
-        {
-          id: 'd1',
-          dayLabel: 'Ngày 1 (T7, 19/12)',
-          skill: 'Listening - Part 1',
-          title: 'Listening Part 1 (6 câu)',
-          duration: '~10–15 phút',
-          source: 'STUDY4',
-          tip: 'Nhìn nhanh người/vật + hành động trước khi nghe; không tua lại.',
-          result: 'TOEIC LR Collection 1 Test 2 - Part 1: 5/6 (Sai câu 6)',
-          done: true,
-          isToday: false
-        },
-        {
-          id: 'd2',
-          dayLabel: 'Ngày 2 (CN, 20/12)',
-          skill: 'Reading - Part 5',
-          title: 'Reading Part 5 (15 câu đầu, bấm giờ 6 phút)',
-          duration: '~15–20 phút',
-          source: 'STUDY4',
-          tip: 'Xác định trước chỗ trống cần từ loại/thì/giới từ hay nghĩa.',
-          result: '',
-          done: false,
-          isToday: false
-        },
-        {
-          id: 'd3',
-          dayLabel: 'Ngày 3 (T2, 21/12)',
-          skill: 'Listening - Part 2',
-          title: 'Listening Part 2 (15 câu đầu)',
-          duration: '~15–20 phút',
-          source: 'STUDY4',
-          tip: 'Nghe từ để hỏi (Where/When/Who/Why/Did...) và loại đáp án lặp từ/đồng âm bẫy.',
-          result: '',
-          done: false,
-          isToday: true
-        },
-        {
-          id: 'd4',
-          dayLabel: 'Ngày 4 (T3, 22/12)',
-          skill: 'Reading - Part 5',
-          title: 'Reading Part 5 (15 câu sau, bấm giờ 6 phút)',
-          duration: '~15–20 phút',
-          source: 'STUDY4',
-          tip: 'Rà lại lỗi Ngày 2 trước khi làm; ghi tối đa 3 lỗi vào Error Log.',
-          result: '',
-          done: false,
-          isToday: false
-        },
-        {
-          id: 'd5',
-          dayLabel: 'Ngày 5 (T4, 23/12)',
-          skill: 'Listening - Part 2 & 3',
-          title: 'Listening Part 2 (10 câu cuối) + 2 đoạn Part 3 (6 câu)',
-          duration: '~20–25 phút',
-          source: 'STUDY4',
-          tip: 'Đọc lướt 3 câu hỏi Part 3 trước khi audio chạy.',
-          result: '',
-          done: false,
-          isToday: false
-        },
-        {
-          id: 'd6',
-          dayLabel: 'Ngày 6 (T5, 24/12)',
-          skill: 'Reading - Part 6',
-          title: 'Reading Part 6 (2 đoạn, 8 câu, bấm giờ 6 phút)',
-          duration: '~15–20 phút',
-          source: 'STUDY4',
-          tip: 'Đọc cả câu trước và câu sau để bắt mạch văn và liên từ.',
-          result: '',
-          done: false,
-          isToday: false
-        },
-        {
-          id: 'd7',
-          dayLabel: 'Ngày 7 (T6, 25/12)',
-          skill: 'Ôn Error Log',
-          title: 'Ôn lỗi sai + Nghỉ nhẹ',
-          duration: '15 phút',
-          source: 'Sổ lỗi sai',
-          tip: 'Không làm đề mới, mở lại câu sai 6 ngày trước, che đáp án và tự giải thích.',
-          result: '',
-          done: false,
-          isToday: false
-        }
+        { id: 'd1', dayLabel: 'Ngày 1 (T7, 19/12)', skill: 'Listening - Part 1', title: 'Listening Part 1 (6 câu)', duration: '10–15 phút', source: 'STUDY4', tip: 'Nhìn nhanh người/vật + hành động trước khi nghe; không tua lại.', done: false, result: '', isToday: false },
+        { id: 'd2', dayLabel: 'Ngày 2 (CN, 20/12)', skill: 'Reading - Part 5', title: 'Reading Part 5 (15 câu đầu, bấm giờ 6 phút)', duration: '15–20 phút', source: 'STUDY4', tip: 'Xác định trước chỗ trống cần từ loại/thì/giới từ hay nghĩa.', done: false, result: '', isToday: false },
+        { id: 'd3', dayLabel: 'Ngày 3 (T2, 21/12)', skill: 'Listening - Part 2', title: 'Listening Part 2 (15 câu đầu)', duration: '15–20 phút', source: 'STUDY4', tip: 'Nghe từ để hỏi (Where/When/Who/Why/Did...) và loại đáp án lặp từ/đồng âm bẫy.', done: false, result: '', isToday: false },
+        { id: 'd4', dayLabel: 'Ngày 4 (T3, 22/12)', skill: 'Reading - Part 5', title: 'Reading Part 5 (15 câu sau, bấm giờ 6 phút)', duration: '15–20 phút', source: 'STUDY4', tip: 'Rà lại lỗi Ngày 2 trước khi làm; ghi tối đa 3 lỗi vào Error Log.', done: false, result: '', isToday: false },
+        { id: 'd5', dayLabel: 'Ngày 5 (T4, 23/12)', skill: 'Listening - Part 3', title: 'Listening Part 3 (1 hội thoại = 3 câu)', duration: '15 phút', source: 'STUDY4', tip: 'Đọc lướt câu hỏi trước khi nghe để bắt từ khóa/paraphrase.', done: false, result: '', isToday: false },
+        { id: 'd6', dayLabel: 'Ngày 6 (T5, 24/12)', skill: 'Reading - Part 7', title: 'Reading Part 7 (1 đoạn đơn = 2–3 câu)', duration: '15–20 phút', source: 'STUDY4', tip: 'Đọc câu hỏi trước, tìm từ khóa trong bài, không dịch từng chữ.', done: false, result: '', isToday: true },
+        { id: 'd7', dayLabel: 'Ngày 7 (T6, 25/12)', skill: 'Vocab/Error Log', title: 'Tổng kết tuần: Ôn Error Log & Từ mới Cấp 0→5', duration: '20 phút', source: 'Tracker', tip: 'Làm lại 5–10 từ ở tab Trắc nghiệm & Gõ từ để tăng cấp độ thuộc từ.', done: false, result: '', isToday: false }
       ],
       roadmapOverview: [
-        {
-          phase: 'Tuần 1–3',
-          dates: '18/12 – 07/01',
-          ratio: '100% L&R',
-          badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
-          desc: 'Tập trung Nghe 400 / Đọc 385. Chia nhỏ bài tập mỗi ngày 15–25 phút trên STUDY4, rèn kỹ thuật loại bẫy không đoán bừa.'
-        },
-        {
-          phase: 'Tuần 4–5',
-          dates: '08/01 – 21/01',
-          ratio: '70% L&R + 30% S&W',
-          badgeClass: 'bg-teal-100 text-teal-800 border-teal-200',
-          desc: 'Đẩy tốc độ Part 7. Bắt đầu làm quen Speaking Part 1–2 & Writing Part 1–2 (dùng tab Ghi chép & Nháp bài).'
-        },
-        {
-          phase: 'Tuần 6–7',
-          dates: '22/01 – 04/02',
-          ratio: '50% L&R + 50% S&W',
-          badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
-          desc: 'L&R luyện full đề 2 đề/tuần đúng 120 phút. Đẩy mạnh Speaking Part 3–5 & Writing Part 3 (150–200 từ).'
-        },
-        {
-          phase: 'Tuần 8',
-          dates: '05/02 – 12/02',
-          ratio: 'Rà soát tổng lực',
-          badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
-          desc: 'Rà soát toàn bộ Error Log, ôn template ruột cho S&W, khóa tài liệu mới trước thi 2 ngày và giữ nhịp ngủ.'
-        }
+        { phase: 'Giai đoạn 1', dates: 'Tuần 1–2', ratio: '100% L&R', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200', desc: 'Củng cố nền từ vựng cốt lõi & ngữ pháp Part 1, 2, 5. Rèn thói quen ghi Error Log mỗi ngày.' },
+        { phase: 'Giai đoạn 2', dates: 'Tuần 3–4', ratio: '90% L&R / 10% S&W', badgeClass: 'bg-teal-50 text-teal-700 border-teal-200', desc: 'Tăng tốc Listening Part 3–4 và Reading Part 6–7 đoạn đơn. Làm quen Writing Part 1.' },
+        { phase: 'Giai đoạn 3', dates: 'Tuần 5–6', ratio: '70% L&R / 30% S&W', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'Luyện đề full 2h theo áp lực thời gian. Bổ sung Speaking & Writing Part 2 (Email).' },
+        { phase: 'Giai đoạn 4', dates: 'Tuần 7–8', ratio: '50% L&R / 50% S&W', badgeClass: 'bg-purple-50 text-purple-700 border-purple-200', desc: 'Chạy nước rút mock test cuối, sửa triệt để lỗi sai lặp lại và luyện Opinion Essay.' }
       ],
+      checkpoints: [
+        { id: 'cp1', dates: '23/12 – 15/01', targetLabel: '480–520 L&R', targetMinLR: 480, targetMinSW: 0, note: 'Xây nền từ vựng cốt lõi Part 1–2–5 & thói quen 75p/ngày.', scoreLR: '', scoreSW: '' },
+        { id: 'cp2', dates: '16/01 – 31/01', targetLabel: '560–620 L&R', targetMinLR: 560, targetMinSW: 0, note: 'Mốc quyết định đăng ký thi (31/01): làm full test 2h đầu tiên.', scoreLR: '', scoreSW: '' },
+        { id: 'cp3', dates: '01/02 – 20/02', targetLabel: '640–690 L&R', targetMinLR: 640, targetMinSW: 0, note: 'Giữ nhịp Tết nhẹ nhàng, tăng tốc Part 3–4 & Part 7.', scoreLR: '', scoreSW: '' },
+        { id: 'cp4', dates: '21/02 – 15/03', targetLabel: '720–760 L&R | 260+ S&W', targetMinLR: 720, targetMinSW: 260, note: 'Đẩy mạnh Speaking & Writing kết hợp sửa Error Log.', scoreLR: '', scoreSW: '' },
+        { id: 'cp5', dates: '16/03 – 31/03', targetLabel: '760–785 L&R | 310 S&W', targetMinLR: 760, targetMinSW: 310, note: 'Mock test cuối, giữ phong độ & chốt lịch thi.', scoreLR: '', scoreSW: '' }
+      ],
+      daily75Logs: {},
       errorLogs: [
-        {
-          id: 'e_p1_c6',
-          date: 'Collection 1 Test 2 - Câu 6 (Chọn C / Đúng B)',
-          skill: 'Listening - Part 1',
-          trap: 'Bẫy hành động đang diễn ra (being + V3/ed): is being cleaned vs have been placed',
-          vocab: 'have been placed = đã đặt sẵn; being cleaned = đang vệ sinh',
-          fix: "Ưu tiên kiểm tra trạng thái kết quả trên ảnh trước khi chọn đáp án có 'being'"
-        },
-        {
-          id: 'e1',
-          date: '19/12 - Đề chẩn đoán',
-          skill: 'Reading - Part 5',
-          trap: 'Nhầm giới từ "until" thay vì "by" khi nói về hạn chót nộp bài',
-          vocab: 'by Friday afternoon / deadline / submit',
-          fix: 'Hành động hoàn tất trước mốc thời gian dùng "by"; kéo dài liên tục dùng "until"'
-        },
-        {
-          id: 'e2',
-          date: '19/12 - Đề chẩn đoán',
-          skill: 'Listening - Part 2',
-          trap: 'Tìm đáp án Yes/No trực tiếp nên loại nhầm câu trả lời gián tiếp',
-          vocab: "She's waiting on the revised invoice",
-          fix: 'Part 2 thường trả lời bằng lý do/trạng thái liên quan thay vì Yes/No thẳng'
-        }
+        { id: 'e_init_1', date: '19/12 - Part 1', skill: 'Listening - Part 1', trap: 'Bẫy hành động đang diễn ra (being + V3/ed)', vocab: 'being + V3/ed vs have been + V3/ed', fix: 'Kiểm tra ảnh có người không; không có người thì ưu tiên trạng thái kết quả.' },
+        { id: 'e_init_2', date: '20/12 - Part 5', skill: 'Reading - Part 5', trap: 'Nhầm giới từ hạn chót (by) với kéo dài (until)', vocab: 'by = trước hạn chót; until = kéo dài tới', fix: 'Hành động hoàn tất trước mốc giờ dùng "by"; trạng thái liên tục dùng "until".' }
       ],
-      practiceText: '',
-      practiceNote: '',
       vocabList: [
-        {
-          id: 'v_p1_1',
-          word: 'stacked',
-          pos: 'adj',
-          meaning: 'xếp chồng lên nhau',
-          paraphrase: 'piled up',
-          part: 'Part 1',
-          example: 'Some notebooks are stacked on a desk.',
-          mastered: false
-        },
-        {
-          id: 'v_p1_2',
-          word: 'lined up',
-          pos: 'phrase',
-          meaning: 'xếp thành hàng',
-          paraphrase: 'aligned; in a row',
-          part: 'Part 1',
-          example: 'Some shopping carts are lined up near an entrance.',
-          mastered: false
-        },
-        {
-          id: 'v_p1_3',
-          word: 'scattered',
-          pos: 'adj',
-          meaning: 'rải rác, vương vãi',
-          paraphrase: 'spread out',
-          part: 'Part 1',
-          example: 'Some pens are scattered across a desk.',
-          mastered: false
-        },
-        {
-          id: 'v_p1_4',
-          word: 'placed on',
-          pos: 'phrase',
-          meaning: 'được đặt lên',
-          paraphrase: 'positioned on; set on',
-          part: 'Part 1',
-          example: 'Mugs have been placed on a counter.',
-          mastered: false
-        },
-        {
-          id: 'v1',
-          word: 'reimburse',
-          pos: 'v',
-          meaning: 'hoàn tiền, bồi hoàn chi phí',
-          paraphrase: 'refund; pay back; compensate',
-          part: 'Part 7',
-          example: 'Travel expenses will be reimbursed within 10 business days.',
-          mastered: false
-        },
-        {
-          id: 'v2',
-          word: 'postpone',
-          pos: 'v',
-          meaning: 'hoãn lại, dời lịch muộn hơn',
-          paraphrase: 'delay; push back; reschedule',
-          part: 'Part 2',
-          example: 'The safety briefing was postponed until Monday.',
-          mastered: false
-        },
-        {
-          id: 'v3',
-          word: 'adjust',
-          pos: 'v',
-          meaning: 'điều chỉnh, hiệu chỉnh',
-          paraphrase: 'modify; calibrate; regulate',
-          part: 'Part 1',
-          example: 'A technician is adjusting an instrument at the workstation.',
-          mastered: false
-        },
-        {
-          id: 'v4',
-          word: 'itinerary',
-          pos: 'n',
-          meaning: 'lịch trình chuyến đi',
-          paraphrase: 'travel schedule; plan',
-          part: 'Part 4',
-          example: 'Please review the updated conference itinerary before Friday.',
-          mastered: false
-        },
-        {
-          id: 'v5',
-          word: 'compromise',
-          pos: 'v',
-          meaning: 'làm ảnh hưởng, làm suy giảm',
-          paraphrase: 'undermine; jeopardize; affect',
-          part: 'Part 5',
-          example: 'The new protocol reduces time without compromising accuracy.',
-          mastered: false
-        }
-      ]
+        { id: 'v_init_1', word: 'reimburse', pos: 'v', meaning: 'hoàn tiền, bồi hoàn', paraphrase: 'refund; pay back', part: 'Part 7', example: 'Travel expenses will be reimbursed within 10 days.', mastered: false, correctCount: 0 },
+        { id: 'v_init_2', word: 'postpone', pos: 'v', meaning: 'trì hoãn, dời lịch', paraphrase: 'push back; delay', part: 'Part 4', example: 'The meeting has been postponed until Monday.', mastered: false, correctCount: 1 },
+        { id: 'v_init_3', word: 'reliable', pos: 'adj', meaning: 'đáng tin cậy', paraphrase: 'dependable; trustworthy', part: 'Part 5', example: 'We need a reliable supplier for raw materials.', mastered: false, correctCount: 2 },
+        { id: 'v_init_4', word: 'submit', pos: 'v', meaning: 'nộp, đệ trình', paraphrase: 'turn in; hand in', part: 'Part 5', example: 'Please submit your report by Friday afternoon.', mastered: false, correctCount: 0 }
+      ],
+      practiceNote: '',
+      practiceText: ''
     };
 
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          scores: { ...structuredClone(DEFAULT_STATE.scores), ...(parsed.scores || {}) }
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
     let state = loadState();
+    let toastTimeout = null;
     let vocabViewMode = 'table';
     let revealedVocabIds = new Set();
     let vocabQuizItem = null;
@@ -1084,112 +945,54 @@
     let vocabTypingItem = null;
     let vocabTypingAnswered = false;
     let vocabStreak = 0;
+    let study4ParsedData = null;
 
-    function loadState() {
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      const iconEl = document.getElementById('toast-icon');
+      if (!toast || !msgEl) return;
+      msgEl.textContent = msg;
+      if (iconEl) iconEl.textContent = icon;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    function saveState(toastMsg = null) {
       try {
-        let raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          // Thử migrate dữ liệu từ bản v3 hoặc v2 nếu người dùng đã nhập trước đó
-          const oldRaw = localStorage.getItem('toeic_8week_tracker_thanh_v3') || localStorage.getItem('toeic_8week_tracker_thanh_v2');
-          if (!oldRaw) return structuredClone(DEFAULT_STATE);
-          const oldParsed = JSON.parse(oldRaw);
-          const merged = { ...structuredClone(DEFAULT_STATE), ...oldParsed };
-
-          // Cập nhật Ngày 1 đã xong và chuyển Hôm nay sang Ngày 2
-          merged.dailyTasks = structuredClone(DEFAULT_STATE.dailyTasks).map(defTask => {
-            const oldTask = (oldParsed.dailyTasks || []).find(t => t.id === defTask.id);
-            if (!oldTask) return defTask;
-            if (defTask.id === 'd1') return { ...defTask, done: true, result: defTask.result, isToday: false };
-            if (defTask.id === 'd2') return { ...oldTask, isToday: true };
-            return { ...oldTask, isToday: false };
-          });
-
-          // Merge thêm lỗi sai mới nếu chưa có
-          const existingErrIds = new Set((oldParsed.errorLogs || []).map(e => e.id));
-          const newErrors = DEFAULT_STATE.errorLogs.filter(e => !existingErrIds.has(e.id));
-          merged.errorLogs = [...newErrors, ...(oldParsed.errorLogs || [])];
-
-          // Merge thêm 4 từ mới Part 1 nếu chưa có
-          const existingWords = new Set((oldParsed.vocabList || []).map(v => v.word.toLowerCase()));
-          const newVocabs = DEFAULT_STATE.vocabList.filter(v => !existingWords.has(v.word.toLowerCase()));
-          merged.vocabList = [...newVocabs, ...(oldParsed.vocabList || [])];
-
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-          return merged;
+        const json = JSON.stringify(state);
+        localStorage.setItem(STORAGE_KEY, json);
+        if (typeof window.pushStateToCloud === 'function') {
+          window.pushStateToCloud(json);
         }
-        const parsed = JSON.parse(raw);
-        const merged = { ...structuredClone(DEFAULT_STATE), ...parsed };
-        if (!Array.isArray(merged.vocabList) || merged.vocabList.length === 0) {
-          merged.vocabList = structuredClone(DEFAULT_STATE.vocabList);
-        }
-        return merged;
-      } catch {
-        return structuredClone(DEFAULT_STATE);
+        if (toastMsg) showToast(toastMsg);
+      } catch (e) {
+        showToast('Không thể lưu dữ liệu cục bộ', '⚠️');
       }
-    }
-
-    function saveState(showToastMsg = false) {
-      const serialized = JSON.stringify(state);
-      localStorage.setItem(STORAGE_KEY, serialized);
-      if (typeof window.pushStateToCloud === 'function') {
-        window.pushStateToCloud(serialized);
-      }
-      if (showToastMsg) showToast(showToastMsg);
-    }
-
-    function exportBackupJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `TOEIC_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Đã xuất file sao lưu! Gửi sang iPhone để nhập nhé.');
-    }
-
-    function importBackupJSON(e) {
-      const file = e.target?.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || ''));
-          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
-          state = { ...structuredClone(DEFAULT_STATE), ...parsed };
-          saveState('Đã nhập toàn bộ dữ liệu sao lưu thành công!');
-          syncTodayTaskByDate();
-          renderCountdown();
-          renderScoreCards();
-          renderTodayMission();
-          renderDailyTasks();
-          renderRoadmapOverview();
-          updateOverallProgress();
-          renderErrorLogs();
-          renderVocab();
-          document.getElementById('practice-textarea').value = state.practiceText || '';
-          document.getElementById('practice-note').value = state.practiceNote || '';
-          updateWordCount();
-        } catch (err) {
-          showToast('File sao lưu không hợp lệ!');
-        }
-      };
-      reader.readAsText(file, 'utf-8');
-      e.target.value = '';
     }
 
     window.getCurrentStateJson = () => JSON.stringify(state);
 
     window.applyRemoteState = (remoteState) => {
       if (!remoteState || typeof remoteState !== 'object') return;
-      state = { ...structuredClone(DEFAULT_STATE), ...remoteState };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      syncTodayTaskByDate();
+      state = {
+        ...structuredClone(DEFAULT_STATE),
+        ...remoteState,
+        scores: { ...structuredClone(DEFAULT_STATE.scores), ...(remoteState.scores || {}) }
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
       renderCountdown();
       renderScoreCards();
       renderTodayMission();
       renderDailyTasks();
       renderRoadmapOverview();
+      renderCheckpoints();
+      renderDaily75Checklist();
       updateOverallProgress();
       renderErrorLogs();
       renderVocab();
@@ -1200,185 +1003,180 @@
       updateWordCount();
     };
 
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      if (!toast) return;
-      document.getElementById('toast-msg').textContent = msg;
-      toast.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `TOEIC_Tracker_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất file sao lưu (.json)!');
+    }
+
+    function importBackupJSON(e) {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          window.applyRemoteState(parsed);
+          saveState('Đã nhập file sao lưu thành công!');
+        } catch (err) {
+          showToast('File sao lưu không hợp lệ!', '❌');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      e.target.value = '';
     }
 
     // =====================================================
-    // COUNTDOWN & SCORE CARDS
+    // TAB NAVIGATION & HEADER / ROADMAP RENDERERS
     // =====================================================
+    function switchTab(tabName) {
+      ['roadmap', 'errorlog', 'practice', 'vocab', 'listening'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tabName);
+        if (btn) {
+          btn.classList.toggle('active', t === tabName);
+          if (t === tabName) {
+            btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+          } else {
+            btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+          }
+        }
+      });
+      if (tabName === 'listening') {
+        if (listeningMode === 'part2') renderListeningPart2();
+        else renderListeningDictation();
+      }
+    }
+
     function renderCountdown() {
-      const examDate = new Date('2027-02-12T00:00:00+07:00');
-      const now = new Date();
-      const diffMs = examDate - now;
-      const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
       const el = document.getElementById('countdown-days');
-      if (el) el.textContent = days;
+      if (!el) return;
+      const examDate = new Date('2027-02-12T00:00:00');
+      const now = new Date();
+      const diffMs = examDate.getTime() - now.getTime();
+      const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+      el.textContent = days;
     }
 
     function renderScoreCards() {
       const container = document.getElementById('score-cards');
       if (!container) return;
-      container.innerHTML = Object.entries(state.scores).map(([key, item]) => {
-        const pct = Math.min(100, Math.round((item.current / item.target) * 100));
+      const scores = state.scores || DEFAULT_STATE.scores;
+      container.innerHTML = Object.entries(scores).map(([key, s]) => {
+        const pct = Math.min(100, Math.round(((s.current || 0) / (s.max || 1)) * 100));
         return `
-          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 hover:border-slate-500 transition">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-bold uppercase tracking-wider ${item.text}">${item.label}</span>
-              <span class="text-xs font-semibold text-slate-400">${pct}% mục tiêu</span>
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-300">${escapeHtml(s.label)}</span>
+              <span class="text-[11px] font-semibold text-slate-400">Mục tiêu: <strong class="text-white">${s.target}</strong></span>
             </div>
-            <div class="flex items-baseline gap-1.5 mb-2.5">
-              <input
-                type="number"
-                min="0"
-                max="${item.max}"
-                value="${item.current}"
-                onchange="updateScore('${key}', this.value)"
-                title="Nhấn để cập nhật điểm hiện tại"
-                class="w-16 bg-slate-900/90 border border-slate-600 focus:border-teal-400 rounded-lg px-2 py-0.5 text-xl font-extrabold text-white focus:outline-none"
-              />
-              <span class="text-sm text-slate-400 font-semibold">/ ${item.target}</span>
+            <div class="flex items-end justify-between gap-2">
+              <input type="number" min="0" max="${s.max}" value="${s.current || 0}" onchange="updateSkillScore('${key}', this.value)" class="w-20 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1 text-xl font-extrabold ${s.text} focus:outline-none focus:ring-2 focus:ring-teal-400" />
+              <span class="text-xs text-slate-400 font-semibold">/ ${s.max}</span>
             </div>
-            <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
-              <div class="h-full bg-gradient-to-r ${item.color} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r ${s.color} rounded-full transition-all duration-500" style="width: ${pct}%;"></div>
             </div>
           </div>
         `;
       }).join('');
     }
 
-    function updateScore(key, val) {
-      const item = state.scores[key];
-      const num = Math.max(0, Math.min(item.max, parseInt(val, 10) || 0));
-      item.current = num;
-      saveState(`Đã cập nhật điểm ${item.label}: ${num}`);
+    function updateSkillScore(key, val) {
+      if (!state.scores || !state.scores[key]) return;
+      const max = state.scores[key].max || 495;
+      state.scores[key].current = Math.max(0, Math.min(max, Number(val) || 0));
+      saveState(`Đã cập nhật điểm ${state.scores[key].label}!`);
       renderScoreCards();
     }
 
     function updateOverallProgress() {
-      const total = state.dailyTasks.length;
-      const done = state.dailyTasks.filter(t => t.done).length;
+      const tasks = state.dailyTasks || [];
+      const total = tasks.length;
+      const done = tasks.filter(t => t.done).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
+
       const pctEl = document.getElementById('overall-pct');
+      const barEl = document.getElementById('overall-bar');
       const doneEl = document.getElementById('overall-done');
       const totalEl = document.getElementById('overall-total');
-      const barEl = document.getElementById('overall-bar');
+      const weekLabel = document.getElementById('week1-progress-label');
+
       if (pctEl) pctEl.textContent = `${pct}%`;
+      if (barEl) barEl.style.width = `${pct}%`;
       if (doneEl) doneEl.textContent = done;
       if (totalEl) totalEl.textContent = total;
-      if (barEl) barEl.style.width = `${pct}%`;
-      const week1Label = document.getElementById('week1-progress-label');
-      if (week1Label) week1Label.textContent = `${pct}% (${done}/${total} ngày)`;
+      if (weekLabel) weekLabel.textContent = `${pct}% (${done}/${total} ngày)`;
     }
 
-    // =====================================================
-    // TAB SWITCHING
-    // =====================================================
-    function switchTab(tab) {
-      ['roadmap', 'errorlog', 'practice', 'vocab', 'listening'].forEach(t => {
-        const section = document.getElementById(`tab-${t}`);
-        if (section) section.classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`tab-btn-${t}`);
-        if (!btn) return;
-        if (t === tab) {
-          btn.classList.add('active');
-          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
-        } else {
-          btn.classList.remove('active');
-          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
-        }
-      });
-      if (tab === 'listening') {
-        if (listeningMode === 'part2') renderListeningPart2();
-        else renderListeningDictation();
-      }
-    }
-
-    // =====================================================
-    // TAB 1: DAILY TASKS & ROADMAP OVERVIEW
-    // =====================================================
     function renderTodayMission() {
-      const todayTask = state.dailyTasks.find(t => t.isToday) || state.dailyTasks[0];
       const banner = document.getElementById('today-mission-banner');
-      if (!banner || !todayTask) return;
+      if (!banner) return;
+      const tasks = state.dailyTasks || [];
+      const today = tasks.find(t => t.isToday) || tasks.find(t => !t.done) || tasks[0];
+      if (!today) return;
 
       banner.innerHTML = `
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="space-y-1.5">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold uppercase tracking-wider">
-              <span>Nhiệm vụ hôm nay</span>
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-bold uppercase tracking-wider">
+              <span>🎯 Nhiệm vụ hôm nay</span>
               <span>•</span>
-              <span>${todayTask.dayLabel}</span>
+              <span>${escapeHtml(today.dayLabel)}</span>
             </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold leading-tight">
-              ${todayTask.title} trên ${todayTask.source}
-              <span class="text-teal-100 font-semibold text-base sm:text-lg">(${todayTask.duration})</span>
-            </h2>
-            <p class="text-xs sm:text-sm text-teal-50/95">
-              <strong>Mẹo tránh đoán bừa:</strong> ${todayTask.tip}
-            </p>
+            <h2 class="text-xl sm:text-2xl font-extrabold">${escapeHtml(today.title)}</h2>
+            <p class="text-xs sm:text-sm text-teal-50"><strong>Mẹo tránh đoán bừa:</strong> ${escapeHtml(today.tip)}</p>
           </div>
-          <button onclick="toggleDailyTask('${todayTask.id}')" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm transition shadow-sm cursor-pointer ${todayTask.done ? 'bg-white text-teal-800 hover:bg-teal-50' : 'bg-slate-900 text-white hover:bg-slate-800'}">
-            <span>${todayTask.done ? '✅ Đã hoàn thành hôm nay' : 'Đánh dấu hoàn thành nhanh'}</span>
+          <button type="button" onclick="toggleDailyTask('${today.id}')" class="shrink-0 px-5 py-2.5 rounded-xl bg-white text-teal-800 hover:bg-teal-50 text-sm font-extrabold shadow-sm transition cursor-pointer">
+            ${today.done ? '✅ Đã hoàn thành' : 'Đánh dấu xong'}
           </button>
         </div>
       `;
     }
 
     function renderDailyTasks() {
-      const container = document.getElementById('daily-tasks-list');
-      if (!container) return;
+      const list = document.getElementById('daily-tasks-list');
+      if (!list) return;
+      const tasks = state.dailyTasks || [];
 
-      container.innerHTML = state.dailyTasks.map(t => {
-        const isListening = t.skill.includes('Listening');
-        const isReading = t.skill.includes('Reading');
-        const badgeClass = isListening
-          ? 'bg-sky-50 text-sky-700 border-sky-200'
-          : isReading
-            ? 'bg-teal-50 text-teal-700 border-teal-200'
-            : 'bg-amber-50 text-amber-700 border-amber-200';
-
-        return `
-          <div class="rounded-2xl border p-4 transition ${t.isToday ? 'border-teal-400 bg-teal-50/30 ring-1 ring-teal-400/40' : 'border-slate-200 bg-white'} ${t.done ? 'task-done opacity-85' : ''}">
-            <div class="flex items-start gap-3">
-              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleDailyTask('${t.id}')" class="mt-1 w-5 h-5 rounded-md accent-teal-600 cursor-pointer shrink-0" />
-              <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-xs font-extrabold ${t.isToday ? 'text-teal-700' : 'text-slate-700'}">${t.dayLabel}</span>
-                    ${t.isToday ? '<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold uppercase">Hôm nay</span>' : ''}
-                  </div>
-                  <span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${badgeClass}">${t.skill}</span>
+      list.innerHTML = tasks.map(t => `
+        <div class="rounded-2xl border p-4 space-y-3 transition ${t.isToday ? 'border-teal-400 bg-teal-50/30 ring-1 ring-teal-200' : 'border-slate-200 bg-white'} ${t.done ? 'task-done opacity-90' : ''}">
+          <div class="flex items-start justify-between gap-2">
+            <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleDailyTask('${t.id}')" class="mt-1 w-4 h-4 rounded accent-teal-600 cursor-pointer shrink-0" />
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-extrabold text-slate-700">${escapeHtml(t.dayLabel)}</span>
+                  ${t.isToday ? `<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold uppercase">Hôm nay</span>` : ''}
                 </div>
-
-                <h4 class="task-title text-sm font-bold text-slate-900 leading-snug">${t.title}</h4>
-
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 font-medium mt-1.5">
-                  <span>⏱ ${t.duration}</span>
-                  <span>📚 Nguồn: <strong class="text-slate-700">${t.source}</strong></span>
-                </div>
-
-                <p class="mt-2 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 leading-relaxed">
-                  💡 <strong>Mẹo tránh đoán bừa:</strong> ${t.tip}
-                </p>
-
-                <div class="mt-2.5">
-                  <input type="text" value="${escapeHtml(t.result || '')}" onchange="updateDailyResult('${t.id}', this.value)" placeholder="Ghi nhanh kết quả (VD: 4/6, sai câu 2, 5)..." class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500" />
-                </div>
+                <div class="task-title text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(t.title)}</div>
               </div>
-            </div>
+            </label>
+            <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold shrink-0">${escapeHtml(t.skill)}</span>
           </div>
-        `;
-      }).join('');
+
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <span>⏱ ${escapeHtml(t.duration)}</span>
+            <span>📚 Nguồn: <strong>${escapeHtml(t.source)}</strong></span>
+          </div>
+
+          <div class="rounded-xl bg-slate-50 border border-slate-100 p-2.5 text-xs text-slate-600">
+            💡 <strong>Mẹo tránh đoán bừa:</strong> ${escapeHtml(t.tip)}
+          </div>
+
+          <input type="text" value="${escapeHtml(t.result || '')}" onchange="updateDailyTaskResult('${t.id}', this.value)" placeholder="Ghi nhanh kết quả (VD: 4/6, sai câu 2, 5)..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+      `).join('');
     }
 
-    function toggleDailyTask(taskId) {
-      const task = state.dailyTasks.find(t => t.id === taskId);
+    function toggleDailyTask(id) {
+      const task = (state.dailyTasks || []).find(t => t.id === id);
       if (!task) return;
       task.done = !task.done;
       saveState(task.done ? `Đã hoàn thành ${task.dayLabel}!` : `Đã bỏ đánh dấu ${task.dayLabel}`);
@@ -1387,39 +1185,196 @@
       updateOverallProgress();
     }
 
-    function updateDailyResult(taskId, value) {
-      const task = state.dailyTasks.find(t => t.id === taskId);
+    function updateDailyTaskResult(id, val) {
+      const task = (state.dailyTasks || []).find(t => t.id === id);
       if (!task) return;
-      task.result = value;
-      saveState('Đã lưu kết quả ngày học!');
+      task.result = val;
+      saveState('Đã lưu kết quả bài tập!');
     }
 
     function renderRoadmapOverview() {
       const body = document.getElementById('roadmap-overview-body');
       const icon = document.getElementById('roadmap-toggle-icon');
-      if (!body || !icon) return;
+      if (!body) return;
+      const expanded = state.roadmapExpanded !== false;
+      body.classList.toggle('hidden', !expanded);
+      if (icon) icon.textContent = expanded ? '−' : '+';
 
-      body.classList.toggle('hidden', !state.roadmapExpanded);
-      icon.textContent = state.roadmapExpanded ? '−' : '+';
-
-      body.innerHTML = state.roadmapOverview.map(item => `
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <span class="text-sm font-extrabold text-slate-900">${item.phase}</span>
-              <span class="text-[11px] font-semibold text-slate-500">${item.dates}</span>
-            </div>
-            <span class="inline-block px-2 py-0.5 rounded-md border text-[11px] font-bold mb-2 ${item.badgeClass}">${item.ratio}</span>
-            <p class="text-xs text-slate-600 leading-relaxed">${item.desc}</p>
+      body.innerHTML = (state.roadmapOverview || []).map(p => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(p.phase)}</span>
+            <span class="text-[11px] font-semibold text-slate-500">${escapeHtml(p.dates)}</span>
           </div>
+          <span class="inline-block px-2 py-0.5 rounded-full border text-[11px] font-bold ${p.badgeClass}">${escapeHtml(p.ratio)}</span>
+          <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(p.desc)}</p>
         </div>
       `).join('');
     }
 
     function toggleRoadmapOverview() {
-      state.roadmapExpanded = !state.roadmapExpanded;
+      state.roadmapExpanded = !(state.roadmapExpanded !== false);
       saveState();
       renderRoadmapOverview();
+    }
+
+    // =====================================================
+    // CHECKPOINT & LỊCH 1–1.5H/NGÀY (23/12/2026 – 31/03/2027)
+    // =====================================================
+    const DAILY75_BLOCKS = [
+      { id: 'listen', mins: 15, title: '15p Nghe Part 1–2 + shadow', desc: 'Nghe không tua lại & nhại theo ngữ điệu.' },
+      { id: 'reading', mins: 25, title: '25p Đọc Part 5 & lọc Top 3 lỗi', desc: 'Làm nhanh + ghi Top 3 lỗi sai từ Error Log.' },
+      { id: 'vocab', mins: 20, title: '20p Ôn từ / SRS', desc: 'Ưu tiên cụm hay gặp + từ vựng chuyên ngành.' },
+      { id: 'log', mins: 15, title: '15p Ghi log điểm / câu sai', desc: 'Cập nhật sổ lỗi sai & tiến độ trong ngày.' }
+    ];
+
+    let selectedDaily75Date = '';
+
+    function getTodayIsoDate() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function ensureCheckpointsState() {
+      if (!Array.isArray(state.checkpoints) || state.checkpoints.length === 0) {
+        state.checkpoints = structuredClone(DEFAULT_STATE.checkpoints);
+      }
+      if (!state.daily75Logs || typeof state.daily75Logs !== 'object') {
+        state.daily75Logs = {};
+      }
+    }
+
+    function renderCheckpoints() {
+      ensureCheckpointsState();
+      const grid = document.getElementById('checkpoints-grid');
+      const badge = document.getElementById('checkpoint-decision-badge');
+      if (!grid) return;
+
+      grid.innerHTML = state.checkpoints.map((cp, idx) => {
+        const lrVal = cp.scoreLR === '' || cp.scoreLR == null ? null : Number(cp.scoreLR);
+        const swVal = cp.scoreSW === '' || cp.scoreSW == null ? null : Number(cp.scoreSW);
+        const lrOff = lrVal !== null && lrVal < cp.targetMinLR;
+        const swOff = cp.targetMinSW > 0 && swVal !== null && swVal < cp.targetMinSW;
+        const isWarn = lrOff || swOff;
+        const isOk = lrVal !== null && !isWarn && (cp.targetMinSW === 0 || swVal !== null);
+
+        let statusHtml = `<span class="text-[11px] font-semibold text-slate-400">Chưa nhập điểm</span>`;
+        if (isWarn) {
+          const msgs = [];
+          if (lrOff) msgs.push(`L&R thấp hơn mốc ${cp.targetMinLR - lrVal} điểm`);
+          if (swOff) msgs.push(`S&W thấp hơn mốc ${cp.targetMinSW - swVal} điểm`);
+          statusHtml = `<span class="inline-block px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">⚠️ ${msgs.join(' • ')}</span>`;
+        } else if (isOk) {
+          statusHtml = `<span class="inline-block px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold">✅ Đạt mốc</span>`;
+        }
+
+        return `
+          <div class="rounded-xl border p-3.5 flex flex-col justify-between gap-2.5 transition ${isWarn ? 'border-rose-300 bg-rose-50/40' : (idx === 1 ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200 bg-slate-50/50')}">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-extrabold text-slate-900">Mốc ${idx + 1}</span>
+                <span class="text-[10px] font-bold text-slate-500">${escapeHtml(cp.dates)}</span>
+              </div>
+              <div class="text-xs font-bold text-teal-700">${escapeHtml(cp.targetLabel)}</div>
+              <p class="text-[11px] text-slate-600 leading-snug">${escapeHtml(cp.note)}</p>
+            </div>
+
+            <div class="space-y-2 pt-1 border-t border-slate-200/70">
+              <div class="grid ${cp.targetMinSW > 0 ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5">
+                <input type="number" min="0" max="990" value="${escapeHtml(cp.scoreLR ?? '')}" onchange="updateCheckpointScore('${cp.id}', 'scoreLR', this.value)" placeholder="Điểm L&R" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                ${cp.targetMinSW > 0 ? `<input type="number" min="0" max="400" value="${escapeHtml(cp.scoreSW ?? '')}" onchange="updateCheckpointScore('${cp.id}', 'scoreSW', this.value)" placeholder="Điểm S&W" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500" />` : ''}
+              </div>
+              <div>${statusHtml}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Mốc quyết định 31/01 (cp2)
+      if (badge) {
+        const cp2 = state.checkpoints.find(c => c.id === 'cp2');
+        const lr2 = cp2 && cp2.scoreLR !== '' && cp2.scoreLR != null ? Number(cp2.scoreLR) : null;
+        if (lr2 === null) {
+          badge.className = 'shrink-0 px-3.5 py-2 rounded-xl border text-xs font-bold bg-slate-50 text-slate-700 border-slate-200';
+          badge.textContent = 'Mốc 31/01: Chưa nhập điểm';
+        } else if (lr2 >= 600) {
+          badge.className = 'shrink-0 px-3.5 py-2 rounded-xl border text-xs font-bold bg-emerald-50 text-emerald-800 border-emerald-200';
+          badge.textContent = `✅ Mốc 31/01 (${lr2}): Chốt thi cuối T3/2027`;
+        } else if (lr2 >= 500) {
+          badge.className = 'shrink-0 px-3.5 py-2 rounded-xl border text-xs font-bold bg-amber-50 text-amber-800 border-amber-200';
+          badge.textContent = `⚠️ Mốc 31/01 (${lr2}): Vững tiến độ, tiếp tục tăng từ vựng`;
+        } else {
+          badge.className = 'shrink-0 px-3.5 py-2 rounded-xl border text-xs font-bold bg-rose-50 text-rose-700 border-rose-200';
+          badge.textContent = `⚠️ Mốc 31/01 (${lr2}): Ưu tiên chắc nền Part 1–2–5 trước`;
+        }
+      }
+    }
+
+    function updateCheckpointScore(cpId, field, value) {
+      ensureCheckpointsState();
+      const cp = state.checkpoints.find(c => c.id === cpId);
+      if (!cp) return;
+      cp[field] = value === '' ? '' : Math.max(0, Number(value) || 0);
+      saveState('Đã lưu điểm Checkpoint & đồng bộ đám mây!');
+      renderCheckpoints();
+    }
+
+    function onDaily75DateChange(dateStr) {
+      selectedDaily75Date = dateStr || getTodayIsoDate();
+      renderDaily75Checklist();
+    }
+
+    function renderDaily75Checklist() {
+      ensureCheckpointsState();
+      const dateInput = document.getElementById('daily75-date-input');
+      const container = document.getElementById('daily75-blocks');
+      const pill = document.getElementById('daily75-progress-pill');
+      if (!container) return;
+
+      if (!selectedDaily75Date) selectedDaily75Date = getTodayIsoDate();
+      if (dateInput && dateInput.value !== selectedDaily75Date) dateInput.value = selectedDaily75Date;
+
+      const dayLog = state.daily75Logs[selectedDaily75Date] || {};
+      let doneCount = 0;
+      let doneMins = 0;
+
+      container.innerHTML = DAILY75_BLOCKS.map(b => {
+        const checked = !!dayLog[b.id];
+        if (checked) {
+          doneCount++;
+          doneMins += b.mins;
+        }
+        return `
+          <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${checked ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-white hover:border-teal-300'}">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleDaily75Block('${b.id}')" class="mt-0.5 w-4 h-4 rounded accent-teal-600 cursor-pointer shrink-0" />
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold ${checked ? 'text-emerald-900 line-through' : 'text-slate-900'}">${escapeHtml(b.title)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${escapeHtml(b.desc)}</div>
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      if (pill) {
+        pill.textContent = `${doneCount}/4 (${doneMins}/75 phút)`;
+        pill.className = doneCount === 4
+          ? 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold'
+          : 'px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold';
+      }
+    }
+
+    function toggleDaily75Block(blockId) {
+      ensureCheckpointsState();
+      if (!selectedDaily75Date) selectedDaily75Date = getTodayIsoDate();
+      if (!state.daily75Logs[selectedDaily75Date]) {
+        state.daily75Logs[selectedDaily75Date] = {};
+      }
+      state.daily75Logs[selectedDaily75Date][blockId] = !state.daily75Logs[selectedDaily75Date][blockId];
+      saveState('Đã lưu checklist 75 phút/ngày!');
+      renderDaily75Checklist();
     }
 
     // =====================================================
@@ -3555,6 +3510,8 @@
       renderTodayMission();
       renderDailyTasks();
       renderRoadmapOverview();
+      renderCheckpoints();
+      renderDaily75Checklist();
       updateOverallProgress();
       upgradeExistingErrorLogs(false);
       renderErrorLogs();
